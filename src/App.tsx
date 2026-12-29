@@ -1,0 +1,597 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { BookOpen, Code, FileCode, ListChecks } from 'lucide-react';
+import TitleBar from './components/TitleBar';
+import ActivityBar from './components/ActivityBar';
+import Sidebar from './components/Sidebar';
+import TabsBar from './components/TabsBar';
+import LessonView from './components/LessonView';
+import ProblemView from './components/ProblemView';
+import EditorView from './components/EditorView';
+import Terminal, { type TerminalHandle } from './components/Terminal';
+import StatusBar from './components/StatusBar';
+import CommandPalette, { type PaletteCommand } from './components/CommandPalette';
+import SettingsModal from './components/SettingsModal';
+import { LESSONS, getLesson } from './data/course';
+import { PROBLEMS, getProblem } from './data/problems';
+import { WEEKS, getWeekById, weekForFile, weekLabel } from './data/curriculum';
+import { buildInitialFiles, getStarter, DEFAULT_RUN_PATH, STARTERS } from './data/workspace';
+import type { ActivityView, AppTheme, GradeResult, GradeState, Tab } from './types';
+
+const STORAGE_KEY = 'cs50p-studio-v1';
+
+interface PersistedState {
+  files?: Record<string, string>;
+  completedLessons?: string[];
+  solvedProblems?: string[];
+  quizAnswers?: Record<string, number>;
+  theme?: AppTheme;
+}
+
+function loadPersisted(): PersistedState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as PersistedState;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function isNarrowScreen(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth < 980;
+}
+
+const WELCOME_TAB: Tab = { id: 'lesson:welcome', kind: 'lesson', lessonId: 'welcome' };
+
+export default function App() {
+  const [initial] = useState<PersistedState>(() => loadPersisted());
+
+  const [files, setFiles] = useState<Record<string, string>>(() => {
+    const merged: Record<string, string> = { ...buildInitialFiles() };
+    if (initial.files && typeof initial.files === 'object') {
+      for (const [path, content] of Object.entries(initial.files)) {
+        if (typeof content === 'string') merged[path] = content;
+      }
+    }
+    return merged;
+  });
+  const filesRef = useRef(files);
+  useEffect(() => {
+    filesRef.current = files;
+  }, [files]);
+
+  const [completedLessons, setCompletedLessons] = useState<string[]>(() =>
+    Array.isArray(initial.completedLessons)
+      ? initial.completedLessons.filter((id) => LESSONS.some((lesson) => lesson.id === id))
+      : [],
+  );
+  const [solvedProblems, setSolvedProblems] = useState<string[]>(() =>
+    Array.isArray(initial.solvedProblems)
+      ? initial.solvedProblems.filter((id) => PROBLEMS.some((problem) => problem.id === id))
+      : [],
+  );
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>(() =>
+    initial.quizAnswers && typeof initial.quizAnswers === 'object' ? initial.quizAnswers : {},
+  );
+  const [theme, setTheme] = useState<AppTheme>(() => (initial.theme === 'harvard' ? 'harvard' : 'midnight'));
+
+  const [tabs, setTabs] = useState<Tab[]>([WELCOME_TAB]);
+  const [activeTabId, setActiveTabId] = useState<string | null>(WELCOME_TAB.id);
+  const [activity, setActivity] = useState<ActivityView>('explorer');
+  const [selectedWeekId, setSelectedWeekId] = useState<string>('week0');
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => !isNarrowScreen());
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [gradeState, setGradeState] = useState<GradeState>({});
+  const [pythonVersion, setPythonVersion] = useState('3');
+
+  const terminalRef = useRef<TerminalHandle>(null);
+  const gradingRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ files, completedLessons, solvedProblems, quizAnswers, theme }),
+      );
+    } catch {
+      // Storage can be unavailable in private or restricted browsers.
+    }
+  }, [files, completedLessons, solvedProblems, quizAnswers, theme]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/health')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { python?: string } | null) => {
+        if (!cancelled && data && typeof data.python === 'string') {
+          setPythonVersion(data.python.replace(/^Python\s+/i, ''));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+  const activeLesson = activeTab?.kind === 'lesson' ? getLesson(activeTab.lessonId) : undefined;
+  const activeProblem = activeTab?.kind === 'problem' ? getProblem(activeTab.problemId) : undefined;
+  const activeFileTab = activeTab?.kind === 'file' ? activeTab : null;
+
+  const runnablePath =
+    activeFileTab && activeFileTab.path.endsWith('.py')
+      ? activeFileTab.path
+      : activeProblem?.entry ?? activeLesson?.practice?.file ?? DEFAULT_RUN_PATH;
+  const runnableLabel = runnablePath.split('/').pop() ?? runnablePath;
+  const activeWeek = getWeekById(selectedWeekId);
+  const activeWeekLabel = weekLabel(activeWeek);
+
+  useEffect(() => {
+    if (!activeTab) return;
+    let week: string | null = null;
+    if (activeTab.kind === 'lesson') week = getLesson(activeTab.lessonId)?.week ?? null;
+    else if (activeTab.kind === 'problem') week = getProblem(activeTab.problemId)?.week ?? null;
+    else week = weekForFile(activeTab.path);
+    if (week && WEEKS.some((item) => item.week === week)) {
+      setSelectedWeekId(`week${week}`);
+    }
+  }, [activeTab]);
+
+  const closeSidebarOnMobile = () => {
+    if (isNarrowScreen()) setSidebarOpen(false);
+  };
+
+  const openLesson = useCallback((lessonId: string) => {
+    if (!getLesson(lessonId)) return;
+    const tab: Tab = { id: `lesson:${lessonId}`, kind: 'lesson', lessonId };
+    setTabs((previous) => (previous.some((item) => item.id === tab.id) ? previous : [...previous, tab]));
+    setActiveTabId(tab.id);
+    closeSidebarOnMobile();
+  }, []);
+
+  const openProblem = useCallback((problemId: string) => {
+    if (!getProblem(problemId)) return;
+    const tab: Tab = { id: `problem:${problemId}`, kind: 'problem', problemId };
+    setTabs((previous) => (previous.some((item) => item.id === tab.id) ? previous : [...previous, tab]));
+    setActiveTabId(tab.id);
+    closeSidebarOnMobile();
+  }, []);
+
+  const openFile = useCallback((path: string, starter?: string) => {
+    setFiles((previous) => {
+      if (previous[path] !== undefined) return previous;
+      const next = { ...previous, [path]: starter ?? getStarter(path) };
+      filesRef.current = next;
+      return next;
+    });
+    const tab: Tab = { id: `file:${path}`, kind: 'file', path };
+    setTabs((previous) => (previous.some((item) => item.id === tab.id) ? previous : [...previous, tab]));
+    setActiveTabId(tab.id);
+    closeSidebarOnMobile();
+  }, []);
+
+  const closeTab = useCallback(
+    (id: string) => {
+      const index = tabs.findIndex((tab) => tab.id === id);
+      if (index === -1) return;
+      const nextTabs = tabs.filter((tab) => tab.id !== id);
+      setTabs(nextTabs);
+      if (activeTabId === id) {
+        setActiveTabId(nextTabs.length > 0 ? nextTabs[Math.min(index, nextTabs.length - 1)].id : null);
+      }
+    },
+    [tabs, activeTabId],
+  );
+
+  const handleFileChange = useCallback((path: string, value: string) => {
+    setFiles((previous) => {
+      const next = { ...previous, [path]: value };
+      filesRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const toggleLessonComplete = useCallback((lessonId: string) => {
+    setCompletedLessons((previous) =>
+      previous.includes(lessonId) ? previous.filter((id) => id !== lessonId) : [...previous, lessonId],
+    );
+  }, []);
+
+  const markLessonComplete = useCallback((lessonId: string) => {
+    setCompletedLessons((previous) =>
+      previous.includes(lessonId) ? previous : [...previous, lessonId],
+    );
+  }, []);
+
+  const toggleProblemSolved = useCallback((problemId: string) => {
+    setSolvedProblems((previous) =>
+      previous.includes(problemId)
+        ? previous.filter((id) => id !== problemId)
+        : [...previous, problemId],
+    );
+  }, []);
+
+  const answerQuiz = useCallback((key: string, answer: number) => {
+    setQuizAnswers((previous) => ({ ...previous, [key]: answer }));
+  }, []);
+
+  const runFile = useCallback(
+    (path?: string) => {
+      const target = path ?? runnablePath;
+      let allFiles = filesRef.current;
+      if (allFiles[target] === undefined) {
+        const starter = getStarter(target);
+        allFiles = { ...allFiles, [target]: starter };
+        filesRef.current = allFiles;
+        setFiles(allFiles);
+      }
+      setPanelOpen(true);
+      terminalRef.current?.runFile(target, allFiles);
+    },
+    [runnablePath],
+  );
+
+  const gradeProblem = useCallback(async (problemId: string) => {
+    if (!getProblem(problemId) || gradingRef.current.has(problemId)) return;
+    gradingRef.current.add(problemId);
+    setGradeState((previous) => ({ ...previous, [problemId]: { status: 'running' } }));
+    try {
+      const response = await fetch('/api/grade', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ problemId, files: filesRef.current }),
+      });
+      const data = (await response.json()) as GradeResult & { error?: string };
+      if (!response.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : 'The checks could not be completed.');
+      }
+      setGradeState((previous) => ({ ...previous, [problemId]: { status: 'done', result: data } }));
+      setSolvedProblems((previous) => {
+        if (data.passed) {
+          return previous.includes(problemId) ? previous : [...previous, problemId];
+        }
+        return previous.filter((id) => id !== problemId);
+      });
+    } catch (error) {
+      setGradeState((previous) => ({
+        ...previous,
+        [problemId]: {
+          status: 'error',
+          error: error instanceof Error ? error.message : 'Could not run the checks.',
+        },
+      }));
+    } finally {
+      gradingRef.current.delete(problemId);
+    }
+  }, []);
+
+  const runChecksFromMenu = useCallback(() => {
+    if (activeProblem) void gradeProblem(activeProblem.id);
+  }, [activeProblem, gradeProblem]);
+
+  const resetCurrentFile = useCallback(() => {
+    const target = runnablePath;
+    if (!Object.prototype.hasOwnProperty.call(STARTERS, target)) return;
+    const starter = STARTERS[target];
+    setFiles((previous) => {
+      const next = { ...previous, [target]: starter };
+      filesRef.current = next;
+      return next;
+    });
+    setGradeState((previous) => {
+      const next = { ...previous };
+      for (const problem of PROBLEMS) {
+        if (problem.entry === target) delete next[problem.id];
+      }
+      return next;
+    });
+    setSolvedProblems((previous) =>
+      previous.filter((id) => getProblem(id)?.entry !== target),
+    );
+  }, [runnablePath]);
+
+  const resetWorkspace = useCallback(() => {
+    const next = buildInitialFiles();
+    filesRef.current = next;
+    setFiles(next);
+    setGradeState({});
+    setSolvedProblems([]);
+  }, []);
+
+  const resetProgress = useCallback(() => {
+    setCompletedLessons([]);
+    setSolvedProblems([]);
+    setQuizAnswers({});
+    setGradeState({});
+  }, []);
+
+  const handleRunShortcut = useCallback(() => {
+    runFile();
+  }, [runFile]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const mod = event.ctrlKey || event.metaKey;
+      if (mod && event.shiftKey && event.key.toLowerCase() === 'p') {
+        event.preventDefault();
+        setPaletteOpen(true);
+      } else if (mod && event.key.toLowerCase() === 'b') {
+        event.preventDefault();
+        setSidebarOpen((open) => !open);
+      } else if (mod && event.key === '`') {
+        event.preventDefault();
+        setPanelOpen((open) => !open);
+      } else if (event.key === 'F5' || (mod && event.key === 'Enter')) {
+        event.preventDefault();
+        handleRunShortcut();
+      } else if (event.key === 'Escape') {
+        if (paletteOpen) setPaletteOpen(false);
+        if (settingsOpen) setSettingsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleRunShortcut, paletteOpen, settingsOpen]);
+
+  const handleActivitySelect = (view: ActivityView) => {
+    if (view === activity && sidebarOpen) {
+      setSidebarOpen(false);
+      return;
+    }
+    setActivity(view);
+    setSidebarOpen(true);
+  };
+
+  const showView = (view: ActivityView) => {
+    setActivity(view);
+    setSidebarOpen(true);
+  };
+
+  const commands: PaletteCommand[] = useMemo(
+    () => [
+      {
+        id: 'cmd-run',
+        label: 'Run current file',
+        category: 'Run',
+        hint: runnablePath,
+        action: () => runFile(),
+      },
+      {
+        id: 'cmd-terminal',
+        label: 'Toggle terminal',
+        category: 'View',
+        hint: 'Ctrl+`',
+        action: () => setPanelOpen((open) => !open),
+      },
+      {
+        id: 'cmd-sidebar',
+        label: 'Toggle sidebar',
+        category: 'View',
+        hint: 'Ctrl+B',
+        action: () => setSidebarOpen((open) => !open),
+      },
+      ...LESSONS.map<PaletteCommand>((lesson) => ({
+        id: `cmd-lesson-${lesson.id}`,
+        label: `Week ${lesson.week} · Lesson ${lesson.number}: ${lesson.title}`,
+        category: 'Lesson',
+        hint: completedLessons.includes(lesson.id) ? 'Completed' : lesson.duration,
+        action: () => openLesson(lesson.id),
+      })),
+      ...PROBLEMS.map<PaletteCommand>((problem) => ({
+        id: `cmd-problem-${problem.id}`,
+        label: `Problem Set ${problem.week}: ${problem.title}`,
+        category: 'Problem',
+        hint: solvedProblems.includes(problem.id) ? 'Solved' : problem.difficulty,
+        action: () => openProblem(problem.id),
+      })),
+      {
+        id: 'cmd-explorer',
+        label: 'Show Explorer panel',
+        category: 'View',
+        action: () => showView('explorer'),
+      },
+      {
+        id: 'cmd-learn',
+        label: 'Show Learn panel',
+        category: 'View',
+        action: () => showView('learn'),
+      },
+      {
+        id: 'cmd-problems',
+        label: 'Show Problems panel',
+        category: 'View',
+        action: () => showView('problems'),
+      },
+      {
+        id: 'cmd-shorts',
+        label: 'Show CS50P Shorts panel',
+        category: 'View',
+        action: () => showView('shorts'),
+      },
+      {
+        id: 'cmd-theme',
+        label: theme === 'harvard' ? 'Switch appearance: Midnight' : 'Switch appearance: Harvard',
+        category: 'Studio',
+        hint: theme === 'harvard' ? 'Dark studio' : 'Crimson & parchment',
+        action: () => setTheme(theme === 'harvard' ? 'midnight' : 'harvard'),
+      },
+      {
+        id: 'cmd-settings',
+        label: 'Open settings & reset',
+        category: 'Studio',
+        action: () => setSettingsOpen(true),
+      },
+    ],
+    [completedLessons, openLesson, openProblem, runFile, runnablePath, solvedProblems, theme],
+  );
+
+  const currentProblemId = activeProblem?.id ?? null;
+  let content: ReactNode;
+
+  if (!activeTab) {
+    content = (
+      <div className="empty-state">
+        <div className="empty-mark">
+          <Code size={30} />
+        </div>
+        <h1>Your workspace is ready</h1>
+        <p>Open a lesson, a problem, or a workspace file to start coding.</p>
+        <div className="empty-actions">
+          <button className="primary-btn" onClick={() => openLesson('welcome')}>
+            <BookOpen size={16} /> Open Welcome lesson
+          </button>
+          <button className="secondary-btn" onClick={() => openProblem('indoor')}>
+            <ListChecks size={16} /> Open Problem Set 0
+          </button>
+        </div>
+        <div className="empty-tips">
+          <span>
+            <kbd>F5</kbd> Run current file
+          </span>
+          <span>
+            <kbd>Ctrl+Shift+P</kbd> Command palette
+          </span>
+          <span>
+            <kbd>Ctrl+`</kbd> Terminal
+          </span>
+        </div>
+      </div>
+    );
+  } else if (activeLesson) {
+    content = (
+      <LessonView
+        key={activeLesson.id}
+        lesson={activeLesson}
+        completed={completedLessons.includes(activeLesson.id)}
+        quizAnswers={quizAnswers}
+        onAnswer={answerQuiz}
+        onMarkComplete={() => markLessonComplete(activeLesson.id)}
+        onToggleComplete={() => toggleLessonComplete(activeLesson.id)}
+        onOpenLesson={openLesson}
+        onOpenProblem={openProblem}
+        onOpenPractice={openFile}
+      />
+    );
+  } else if (activeProblem) {
+    content = (
+      <ProblemView
+        key={activeProblem.id}
+        problem={activeProblem}
+        solved={solvedProblems.includes(activeProblem.id)}
+        grade={gradeState[activeProblem.id]}
+        onGrade={() => void gradeProblem(activeProblem.id)}
+        onOpenFile={openFile}
+        onOpenProblem={openProblem}
+        onToggleSolved={toggleProblemSolved}
+      />
+    );
+  } else if (activeFileTab) {
+    content = (
+      <EditorView
+        key={activeFileTab.path}
+        path={activeFileTab.path}
+        value={files[activeFileTab.path] ?? ''}
+        onChange={handleFileChange}
+        theme={theme}
+      />
+    );
+  }
+
+  return (
+    <div className="app" data-theme={theme}>
+      <TitleBar
+        activeWeekId={selectedWeekId}
+        theme={theme}
+        onToggleTheme={() => setTheme((current) => (current === 'harvard' ? 'midnight' : 'harvard'))}
+        sidebarOpen={sidebarOpen}
+        panelOpen={panelOpen}
+        onToggleSidebar={() => setSidebarOpen((open) => !open)}
+        onTogglePanel={() => setPanelOpen((open) => !open)}
+        onOpenPalette={() => setPaletteOpen(true)}
+        onRun={() => runFile()}
+        onRunChecks={runChecksFromMenu}
+        canRunChecks={Boolean(currentProblemId)}
+        onOpenLesson={openLesson}
+        onOpenProblem={openProblem}
+        onView={showView}
+        onOpenSettings={() => setSettingsOpen(true)}
+      />
+
+      <div className="shell">
+        <ActivityBar
+          activeView={activity}
+          onSelect={handleActivitySelect}
+          onSettings={() => setSettingsOpen(true)}
+        />
+
+        {sidebarOpen && (
+          <>
+            <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />
+            <Sidebar
+              view={activity}
+              activeTab={activeTab}
+              files={files}
+              selectedWeekId={selectedWeekId}
+              completedLessons={completedLessons}
+              solvedProblems={solvedProblems}
+              onSelectWeek={setSelectedWeekId}
+              onOpenLesson={openLesson}
+              onOpenProblem={openProblem}
+              onOpenFile={openFile}
+            />
+          </>
+        )}
+
+        <main className="main">
+          <TabsBar
+            tabs={tabs}
+            activeTabId={activeTabId}
+            runnableLabel={runnableLabel}
+            panelOpen={panelOpen}
+            onSelect={setActiveTabId}
+            onClose={closeTab}
+            onRun={() => runFile()}
+            onTogglePanel={() => setPanelOpen((open) => !open)}
+          />
+
+          <div className="content-area">{content}</div>
+
+          <Terminal
+            ref={terminalRef}
+            files={files}
+            currentPath={runnablePath}
+            panelOpen={panelOpen}
+            onHide={() => setPanelOpen(false)}
+          />
+        </main>
+      </div>
+
+      <StatusBar
+        weekLabel={activeWeekLabel}
+        solvedProblems={solvedProblems.length}
+        totalProblems={PROBLEMS.length}
+        pythonVersion={pythonVersion}
+      />
+
+      <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} />
+
+      <SettingsModal
+        open={settingsOpen}
+        currentFile={runnablePath}
+        completedLessons={completedLessons.length}
+        totalLessons={LESSONS.length}
+        solvedProblems={solvedProblems.length}
+        totalProblems={PROBLEMS.length}
+        theme={theme}
+        onSetTheme={setTheme}
+        onClose={() => setSettingsOpen(false)}
+        onResetCurrentFile={resetCurrentFile}
+        onResetWorkspace={resetWorkspace}
+        onResetProgress={resetProgress}
+      />
+    </div>
+  );
+}
