@@ -65,6 +65,8 @@ npm start
 
 Open http://127.0.0.1:4173.
 
+**Windows shortcut:** double-click `start.bat` (or run `start.bat` in a terminal). It checks for Node and Python, installs or builds if needed, skips any occupied port starting at 4173, starts the server, and opens your browser. Set `CS50P_NO_OPEN=1` to suppress the browser launch.
+
 For hot reload during development:
 
 ```bash
