@@ -2,14 +2,7 @@ import { useMemo } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { python } from '@codemirror/lang-python';
 import { oneDark } from '@codemirror/theme-one-dark';
-import { RangeSetBuilder } from '@codemirror/state';
-import {
-  Decoration,
-  EditorView as CodeMirrorView,
-  ViewPlugin,
-  type DecorationSet,
-  type ViewUpdate,
-} from '@codemirror/view';
+import { indentationMarkers } from '@replit/codemirror-indentation-markers';
 import { ChevronRight } from 'lucide-react';
 import FileTypeIcon from './FileTypeIcon';
 import type { AppTheme } from '../types';
@@ -20,44 +13,6 @@ interface EditorViewProps {
   theme: AppTheme;
   onChange: (path: string, value: string) => void;
 }
-
-function buildIndentGuides(view: CodeMirrorView): DecorationSet {
-  const builder = new RangeSetBuilder<Decoration>();
-  for (const { from, to } of view.visibleRanges) {
-    let position = from;
-    while (position <= to) {
-      const line = view.state.doc.lineAt(position);
-      const leading = line.text.match(/^[ \t]*/)?.[0] ?? '';
-      const levels = Math.floor(leading.replace(/\t/g, '    ').length / 4);
-      if (levels > 0) {
-        builder.add(
-          line.from,
-          line.from,
-          Decoration.line({ attributes: { style: `--indent-guides:${levels}` } }),
-        );
-      }
-      position = line.to + 1;
-    }
-  }
-  return builder.finish();
-}
-
-const indentGuides = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet;
-
-    constructor(view: CodeMirrorView) {
-      this.decorations = buildIndentGuides(view);
-    }
-
-    update(update: ViewUpdate) {
-      if (update.docChanged || update.viewportChanged) {
-        this.decorations = buildIndentGuides(update.view);
-      }
-    }
-  },
-  { decorations: (plugin) => plugin.decorations },
-);
 
 const MINIMAP_TOKEN_PATTERN =
   /(#.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:def|import|from|return|if|elif|else|for|while|in|not|and|or|True|False|None|class|try|except|with|as|lambda)\b|\b\d+\b)/g;
@@ -119,7 +74,21 @@ export default function EditorView({ path, value, theme, onChange }: EditorViewP
           value={value}
           height="100%"
           theme={theme === 'harvard' ? 'light' : oneDark}
-          extensions={[...(path.endsWith('.py') ? [python()] : []), indentGuides]}
+          extensions={[
+            ...(path.endsWith('.py') ? [python()] : []),
+            indentationMarkers({
+              highlightActiveBlock: true,
+              hideFirstIndent: true,
+              markerType: 'fullScope',
+              thickness: 1,
+              colors: {
+                light: '#d7c9b8',
+                dark: '#404040',
+                activeLight: '#a58b72',
+                activeDark: '#707070',
+              },
+            }),
+          ]}
           onChange={(nextValue) => onChange(path, nextValue)}
           basicSetup={{
             lineNumbers: true,

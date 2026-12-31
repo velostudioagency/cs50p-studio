@@ -974,7 +974,7 @@ kbd {
   flex: 0 0 36px;
   display: flex;
   align-items: stretch;
-  background: #1f1f1f;
+  background: #1e1e1e;
   border-bottom: none;
 }
 .tabs-scroll {
@@ -1006,7 +1006,7 @@ kbd {
   outline: none;
 }
 .tab.active {
-  background: #1f1f1f;
+  background: #1e1e1e;
   color: #f0f0f0;
   box-shadow: none;
 }
@@ -1116,18 +1116,18 @@ kbd {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: #1f1f1f;
+  background: #1e1e1e;
 }
 .editor-breadcrumb {
-  height: 26px;
-  flex: 0 0 26px;
+  height: 28px;
+  flex: 0 0 28px;
   display: flex;
   align-items: center;
   padding: 0 12px;
   border-bottom: none;
-  background: #1f1f1f;
-  font-size: 11.5px;
-  color: #9da3ae;
+  background: #1e1e1e;
+  font-size: 12px;
+  color: #a6acb8;
 }
 .editor-breadcrumb-path {
   display: flex;
@@ -1167,19 +1167,23 @@ kbd {
 }
 .editor-cm .cm-editor {
   height: 100%;
-  background: #1f1f1f;
+  background: #1e1e1e;
 }
 .editor-cm .cm-scroller {
   padding-right: 88px;
-  font-family: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
   font-size: 14px;
   font-weight: 400;
   line-height: 1.5;
+  letter-spacing: 0.2px;
 }
 .editor-cm .cm-gutters {
-  background: #1f1f1f;
+  background: #1e1e1e;
   border-right: none;
   color: #6e7681;
+}
+.editor-cm .cm-lineNumbers .cm-gutterElement {
+  padding: 0 14px 0 8px;
 }
 .editor-cm .cm-activeLineGutter {
   background: transparent;
@@ -1192,19 +1196,7 @@ kbd {
   padding: 8px 0;
 }
 .editor-cm .cm-line {
-  padding: 0 12px 0 10px;
-}
-.editor-cm .cm-line[style*='--indent-guides'] {
-  background-image: repeating-linear-gradient(
-    to right,
-    transparent 0,
-    transparent calc(4ch - 1px),
-    rgba(255, 255, 255, 0.065) calc(4ch - 1px),
-    rgba(255, 255, 255, 0.065) 4ch
-  );
-  background-size: calc(var(--indent-guides) * 4ch) 100%;
-  background-repeat: no-repeat;
-  background-origin: content-box;
+  padding: 0 12px 0 12px;
 }
 .editor-cm .cm-cursor {
   border-left-color: #aeafad;
@@ -1222,7 +1214,7 @@ kbd {
   overflow: hidden;
   pointer-events: none;
   user-select: none;
-  background: linear-gradient(to right, transparent, #1f1f1f 26%);
+  background: linear-gradient(to right, transparent, #1e1e1e 26%);
   font-family: Consolas, var(--mono);
   font-size: 1.9px;
   line-height: 2.9px;
@@ -3703,15 +3695,6 @@ kbd {
 }
 .app[data-theme='harvard'] .breadcrumb-more {
   color: #b6a18e;
-}
-.app[data-theme='harvard'] .editor-cm .cm-line[style*='--indent-guides'] {
-  background-image: repeating-linear-gradient(
-    to right,
-    transparent 0,
-    transparent calc(4ch - 1px),
-    rgba(94, 65, 51, 0.13) calc(4ch - 1px),
-    rgba(94, 65, 51, 0.13) 4ch
-  );
 }
 .app[data-theme='harvard'] .editor-minimap {
   background: linear-gradient(to right, transparent, #fcf8f0 26%);
