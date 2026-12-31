@@ -31,3 +31,12 @@ export interface GradeEntry {
 }
 
 export type GradeState = Record<string, GradeEntry>;
+
+export type SyncStatus = 'connecting' | 'saved' | 'saving' | 'error' | 'local';
+
+export interface SyncInfo {
+  status: SyncStatus;
+  code: string | null;
+  updatedAt: string | null;
+  error?: string;
+}

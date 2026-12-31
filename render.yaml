@@ -9,3 +9,10 @@ services:
         value: production
       - key: HOST
         value: 0.0.0.0
+    # SQLite needs a persistent disk to survive deploys/restarts.
+    # Render disks require a paid instance type; switch plan to "starter"
+    # and uncomment this block before using the hosted progress database.
+    # disk:
+    #   name: cs50p-data
+    #   mountPath: /app/data
+    #   sizeGB: 1

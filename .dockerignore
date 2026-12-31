@@ -6,3 +6,6 @@ dist
 .tmp-*
 .DS_Store
 docs
+data
+*.sqlite
+*.sqlite-*

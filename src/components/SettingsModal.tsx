@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import {
   BookOpen,
+  Check,
   CheckCircle,
+  Copy,
+  Database,
   ExternalLink,
   FileCode,
   Info,
@@ -12,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { COURSE_URL } from '../data/course';
-import type { AppTheme } from '../types';
+import type { AppTheme, SyncInfo } from '../types';
 
 interface SettingsModalProps {
   open: boolean;
@@ -23,10 +26,24 @@ interface SettingsModalProps {
   totalLessons: number;
   solvedProblems: number;
   totalProblems: number;
+  syncInfo: SyncInfo;
+  onConnectSync: (code: string) => Promise<{ ok: boolean; error?: string }>;
   onClose: () => void;
   onResetCurrentFile: () => void;
   onResetWorkspace: () => void;
   onResetProgress: () => void;
+}
+
+const SYNC_LABELS: Record<SyncInfo['status'], string> = {
+  connecting: 'Connecting to database…',
+  saved: 'Saved to database',
+  saving: 'Saving…',
+  error: 'Save failed',
+  local: 'Browser storage only',
+};
+
+function formatSyncCode(code: string): string {
+  return code.replace(/(.{4})/g, '$1-').replace(/-$/, '');
 }
 
 const SHORTCUTS: Array<{ keys: string; action: string }> = [
@@ -46,15 +63,24 @@ export default function SettingsModal({
   totalLessons,
   solvedProblems,
   totalProblems,
+  syncInfo,
+  onConnectSync,
   onClose,
   onResetCurrentFile,
   onResetWorkspace,
   onResetProgress,
 }: SettingsModalProps) {
   const [notice, setNotice] = useState<string | null>(null);
+  const [codeInput, setCodeInput] = useState('');
+  const [connecting, setConnecting] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (open) setNotice(null);
+    if (open) {
+      setNotice(null);
+      setCodeInput('');
+      setCopied(false);
+    }
   }, [open]);
 
   useEffect(() => {
@@ -72,6 +98,29 @@ export default function SettingsModal({
     if (window.confirm(message)) {
       action();
       setNotice(done);
+    }
+  };
+
+  const handleCopy = async () => {
+    if (!syncInfo.code) return;
+    try {
+      await navigator.clipboard.writeText(formatSyncCode(syncInfo.code));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setNotice('Could not copy the code. Select it and copy it manually.');
+    }
+  };
+
+  const handleConnect = async () => {
+    setConnecting(true);
+    const result = await onConnectSync(codeInput);
+    setConnecting(false);
+    if (result.ok) {
+      setCodeInput('');
+      setNotice('Progress loaded from that recovery code.');
+    } else {
+      setNotice(result.error ?? 'Could not load that recovery code.');
     }
   };
 
@@ -159,11 +208,69 @@ export default function SettingsModal({
 
           <section className="settings-section">
             <h3>
+              <Database size={15} /> Progress database
+            </h3>
+            <p>
+              Your files, completed lessons, quiz answers, and theme are saved to this studio&apos;s SQLite
+              database. Keep your recovery code safe: it restores your progress after clearing browser data
+              or switching to another browser.
+            </p>
+            <div className="sync-card">
+              <div className="sync-status-row">
+                <span className={`sync-status sync-${syncInfo.status}`}>
+                  <span className="sync-dot" /> {SYNC_LABELS[syncInfo.status]}
+                </span>
+                {syncInfo.updatedAt && (
+                  <span className="sync-updated">
+                    Updated {new Date(syncInfo.updatedAt).toLocaleTimeString()}
+                  </span>
+                )}
+              </div>
+              {syncInfo.code ? (
+                <div className="sync-code-row">
+                  <div>
+                    <span className="sync-code-label">Recovery code</span>
+                    <code className="sync-code">{formatSyncCode(syncInfo.code)}</code>
+                  </div>
+                  <button className="secondary-btn" onClick={() => void handleCopy()}>
+                    {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+              ) : (
+                <p className="sync-offline">Not connected to the progress database yet.</p>
+              )}
+              {syncInfo.error && <div className="sync-error">{syncInfo.error}</div>}
+            </div>
+            <div className="sync-connect">
+              <label htmlFor="sync-code-input">Load progress from another browser</label>
+              <div className="sync-connect-row">
+                <input
+                  id="sync-code-input"
+                  value={codeInput}
+                  onChange={(event) => setCodeInput(event.target.value)}
+                  placeholder="XXXX-XXXX-XXXX"
+                  maxLength={16}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <button
+                  className="secondary-btn"
+                  disabled={connecting || !codeInput.trim()}
+                  onClick={() => void handleConnect()}
+                >
+                  {connecting ? 'Loading…' : 'Load progress'}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="settings-section">
+            <h3>
               <FileCode size={15} /> Workspace files
             </h3>
             <p>
-              Your edits are stored only in this browser. Resetting restores the original starter files; resetting
-              all files also clears solved problem badges.
+              Your edits are saved to the studio database and cached in this browser. Resetting restores the
+              original starter files; resetting all files also clears solved problem badges.
             </p>
             <div className="settings-actions">
               {currentFile && (
@@ -199,7 +306,10 @@ export default function SettingsModal({
             <h3>
               <Trash2 size={15} /> Learning progress
             </h3>
-            <p>Clears completed lessons, quiz answers, solved badges, and test results. Your code files stay untouched.</p>
+            <p>
+              Clears completed lessons, quiz answers, solved badges, and test results from this browser and the
+              database. Your code files stay untouched.
+            </p>
             <div className="settings-actions">
               <button
                 className="danger-btn"
@@ -251,7 +361,7 @@ export default function SettingsModal({
         </div>
 
         <div className="modal-footer">
-          <span className="modal-footnote">Everything stays on this computer.</span>
+          <span className="modal-footnote">Progress is saved to your studio database.</span>
           <button className="primary-btn" onClick={onClose}>
             Done
           </button>
