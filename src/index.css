@@ -1198,18 +1198,6 @@ kbd {
 .editor-cm .cm-line {
   padding: 0 12px 0 12px;
 }
-.editor-cm .cm-line[style*='--indent-guides'] {
-  background-image: repeating-linear-gradient(
-    to right,
-    transparent 0,
-    transparent calc(4ch - 1px),
-    rgba(255, 255, 255, 0.12) calc(4ch - 1px),
-    rgba(255, 255, 255, 0.12) 4ch
-  );
-  background-size: calc(var(--indent-guides) * 4ch) 100%;
-  background-repeat: no-repeat;
-  background-origin: content-box;
-}
 .editor-cm .cm-cursor {
   border-left-color: #aeafad;
 }
@@ -3707,15 +3695,6 @@ kbd {
 }
 .app[data-theme='harvard'] .breadcrumb-more {
   color: #b6a18e;
-}
-.app[data-theme='harvard'] .editor-cm .cm-line[style*='--indent-guides'] {
-  background-image: repeating-linear-gradient(
-    to right,
-    transparent 0,
-    transparent calc(4ch - 1px),
-    rgba(94, 65, 51, 0.16) calc(4ch - 1px),
-    rgba(94, 65, 51, 0.16) 4ch
-  );
 }
 .app[data-theme='harvard'] .editor-minimap {
   background: linear-gradient(to right, transparent, #fcf8f0 26%);
