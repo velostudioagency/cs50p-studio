@@ -78,7 +78,7 @@ export default function EditorView({ path, value, theme, onChange }: EditorViewP
             ...(path.endsWith('.py') ? [python()] : []),
             indentationMarkers({
               highlightActiveBlock: true,
-              hideFirstIndent: true,
+              hideFirstIndent: false,
               markerType: 'fullScope',
               thickness: 1,
               colors: {

@@ -1198,6 +1198,9 @@ kbd {
 .editor-cm .cm-line {
   padding: 0 12px 0 12px;
 }
+.editor-cm .cm-line.cm-indent-markers::before {
+  left: 12px !important;
+}
 .editor-cm .cm-cursor {
   border-left-color: #aeafad;
 }
