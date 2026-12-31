@@ -473,6 +473,21 @@ export default function App() {
     [tabs, activeTabId],
   );
 
+  const reorderTabs = useCallback(
+    (sourceId: string, targetId: string, side: 'before' | 'after') => {
+      setTabs((previous) => {
+        const source = previous.find((tab) => tab.id === sourceId);
+        if (!source) return previous;
+        const without = previous.filter((tab) => tab.id !== sourceId);
+        let targetIndex = without.findIndex((tab) => tab.id === targetId);
+        if (targetIndex === -1) return previous;
+        if (side === 'after') targetIndex += 1;
+        return [...without.slice(0, targetIndex), source, ...without.slice(targetIndex)];
+      });
+    },
+    [],
+  );
+
   const handleFileChange = useCallback((path: string, value: string) => {
     setFiles((previous) => {
       const next = { ...previous, [path]: value };
@@ -859,6 +874,7 @@ export default function App() {
             panelOpen={panelOpen}
             onSelect={setActiveTabId}
             onClose={closeTab}
+            onReorder={reorderTabs}
             onRun={() => runFile()}
             onTogglePanel={() => setPanelOpen((open) => !open)}
           />
