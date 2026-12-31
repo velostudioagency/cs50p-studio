@@ -565,17 +565,18 @@ kbd {
 }
 
 .tree {
-  padding: 0 4px 4px;
+  padding: 0 0 4px;
 }
 .tree-row {
   width: 100%;
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 6px;
-  border-radius: 4px;
+  padding: 3px 8px;
+  border-radius: 0;
   text-align: left;
   font-size: 12.5px;
+  line-height: 1.4;
   color: #c9c9c9;
   white-space: nowrap;
   overflow: hidden;
@@ -593,20 +594,15 @@ kbd {
   text-overflow: ellipsis;
 }
 .tree-chevron {
-  color: #999;
+  color: #c5c5c5;
   flex-shrink: 0;
 }
-.folder-icon {
-  color: #dcb67a;
+.file-type-icon {
   flex-shrink: 0;
+  display: block;
 }
-.py-icon {
-  color: #4fc1ff;
-  flex-shrink: 0;
-}
-.md-icon {
-  color: #9aa4b2;
-  flex-shrink: 0;
+.generic-file-icon {
+  color: #7e9bb5;
 }
 
 .sidebar-footnote {
@@ -3378,15 +3374,6 @@ kbd {
 }
 .app[data-theme='harvard'] .tree-chevron {
   color: #a18a79;
-}
-.app[data-theme='harvard'] .folder-icon {
-  color: #b5843c;
-}
-.app[data-theme='harvard'] .py-icon {
-  color: #a51c30;
-}
-.app[data-theme='harvard'] .md-icon {
-  color: #988373;
 }
 .app[data-theme='harvard'] .sidebar-footnote {
   border-top-color: #e4d6c4;

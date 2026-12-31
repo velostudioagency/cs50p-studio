@@ -1,4 +1,5 @@
-import { BookOpen, FileCode, ListChecks, PanelBottom, Play, X } from 'lucide-react';
+import { BookOpen, ListChecks, PanelBottom, Play, X } from 'lucide-react';
+import FileTypeIcon from './FileTypeIcon';
 import type { Tab } from '../types';
 import { getLesson } from '../data/course';
 import { getProblem } from '../data/problems';
@@ -48,7 +49,6 @@ export default function TabsBar({
       <div className="tabs-scroll" role="tablist">
         {tabs.map((tab) => {
           const active = tab.id === activeTabId;
-          const Icon = tab.kind === 'lesson' ? BookOpen : tab.kind === 'problem' ? ListChecks : FileCode;
           return (
             <div
               key={tab.id}
@@ -65,7 +65,13 @@ export default function TabsBar({
               }}
               title={resolveTooltip(tab)}
             >
-              <Icon size={14} className="tab-icon" />
+              {tab.kind === 'lesson' ? (
+                <BookOpen size={14} className="tab-icon" />
+              ) : tab.kind === 'problem' ? (
+                <ListChecks size={14} className="tab-icon" />
+              ) : (
+                <FileTypeIcon name={tab.path} size={14} className="tab-icon" />
+              )}
               <span className="tab-title">{resolveTitle(tab)}</span>
               <button
                 className="tab-close"
