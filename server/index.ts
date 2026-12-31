@@ -1,4 +1,4 @@
-import express from 'express';
+import express, { type Request, type Response } from 'express';
 import { createServer } from 'node:http';
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import fs from 'node:fs';
@@ -7,6 +7,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { PROBLEMS, type ProblemCheck } from '../src/data/problems';
+import {
+  DB_PATH,
+  createProgress,
+  getProgress,
+  normalizeRecoveryCode,
+  sanitizeSnapshot,
+  saveProgress,
+} from './db';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -481,6 +489,89 @@ app.get('/api/health', (_req, res) => {
   });
 });
 
+const SYNC_COOKIE = 'cs50p_sync';
+
+function readCookie(req: Request, name: string): string | null {
+  const header = req.headers.cookie;
+  if (!header) return null;
+  for (const part of header.split(';')) {
+    const separator = part.indexOf('=');
+    if (separator === -1) continue;
+    if (part.slice(0, separator).trim() === name) {
+      return decodeURIComponent(part.slice(separator + 1).trim());
+    }
+  }
+  return null;
+}
+
+function setSyncCookie(req: Request, res: Response, code: string): void {
+  const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
+  const cookie = [
+    `${SYNC_COOKIE}=${encodeURIComponent(code)}`,
+    'Path=/',
+    'HttpOnly',
+    'SameSite=Lax',
+    'Max-Age=31536000',
+    ...(secure ? ['Secure'] : []),
+  ].join('; ');
+  res.append('Set-Cookie', cookie);
+}
+
+app.get('/api/progress', (req, res) => {
+  const code = normalizeRecoveryCode(readCookie(req, SYNC_COOKIE));
+  const record = code ? getProgress(code) : null;
+  if (!record) {
+    res.status(204).end();
+    return;
+  }
+  res.json(record);
+});
+
+app.get('/api/progress/:code', (req, res) => {
+  if (!normalizeRecoveryCode(req.params.code)) {
+    res.status(400).json({ error: 'That recovery code is not valid.' });
+    return;
+  }
+  const record = getProgress(req.params.code);
+  if (!record) {
+    res.status(404).json({ error: 'No progress was found for that recovery code.' });
+    return;
+  }
+  res.json(record);
+});
+
+app.post('/api/progress', (req, res) => {
+  const body = req.body as { data?: unknown };
+  const data = sanitizeSnapshot(body.data ?? {});
+  if (!data) {
+    res.status(400).json({ error: 'Progress data is invalid or too large.' });
+    return;
+  }
+  const record = createProgress(data);
+  setSyncCookie(req, res, record.code);
+  res.status(201).json(record);
+});
+
+app.put('/api/progress/:code', (req, res) => {
+  if (!normalizeRecoveryCode(req.params.code)) {
+    res.status(400).json({ error: 'That recovery code is not valid.' });
+    return;
+  }
+  const body = req.body as { data?: unknown };
+  const data = sanitizeSnapshot(body.data ?? {});
+  if (!data) {
+    res.status(400).json({ error: 'Progress data is invalid or too large.' });
+    return;
+  }
+  const record = saveProgress(req.params.code, data);
+  if (!record) {
+    res.status(400).json({ error: 'That recovery code is not valid.' });
+    return;
+  }
+  setSyncCookie(req, res, record.code);
+  res.json(record);
+});
+
 app.post('/api/grade', async (req, res) => {
   const body = req.body as { problemId?: unknown; files?: unknown };
   if (typeof body.problemId !== 'string') {
@@ -678,4 +769,5 @@ wss.on('connection', (ws: WebSocket) => {
 server.listen(PORT, HOST, () => {
   console.log(`CS50P Studio server listening on http://${HOST}:${PORT}`);
   console.log(`Python runtime: ${python.version} (${python.cmd})`);
+  console.log(`Progress database: ${DB_PATH}`);
 });

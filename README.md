@@ -47,13 +47,13 @@ All ten CS50P weeks are playable:
 - **Flexible local checks** — exact output matching, `contains` and regex checks, function-level checks, and class checks with properties and expected exceptions.
 - **Practice data included** — every week has runnable example files; Week 6 includes sample text, CSV, and Python files for file problems.
 - **Final Project capstone** — guidance, starter structure, and manual completion in Week 9.
-- **Progress tracking** — completed lessons, quiz answers, solved problems, and file edits persist in browser local storage.
+- **Progress database** — completed lessons, quiz answers, solved problems, file edits, and theme are saved to a server-side SQLite database. A recovery code restores progress after clearing browser data or switching devices.
 - **Two themes** — *Midnight* (classic VS Code dark) and *Harvard* (warm ivory chrome, crimson accents, parchment reading surfaces, and serif academic typography).
 - **CS50P Shorts** grouped by week and linked to the official pages.
 
 ## Quick start
 
-Requirements: **Node.js 20+** and **Python 3.10+**.
+Requirements: **Node.js 22+** (Node 24 LTS recommended) and **Python 3.10+**.
 
 ```bash
 git clone https://github.com/velostudioagency/cs50p-studio.git
@@ -73,6 +73,20 @@ For hot reload during development:
 npm run dev
 # UI: http://localhost:5173
 ```
+
+## Progress database
+
+The server keeps progress in SQLite at `data/cs50p-studio.sqlite` by default. The file is created automatically and ignored by git. Override the location with `DATA_DIR` (directory) or `DB_PATH` (full file path).
+
+Each browser gets an httpOnly sync cookie and a local cache, so progress, file edits, quiz answers, solved problems, and theme survive refreshes and server restarts. **Settings → Progress database** shows a 12-character recovery code — enter that code in another browser to load the same progress. Clearing all browser data removes the cookie, but the recovery code still restores your workspace from the server.
+
+```bash
+DATA_DIR=/var/lib/cs50p npm start
+# or
+DB_PATH=/var/lib/cs50p/progress.sqlite npm start
+```
+
+The recovery code is a private capability key, not a user account or authentication system. Do not post it publicly. For a public multi-user deployment, pair it with proper authentication and rate limiting.
 
 ## Themes
 
@@ -112,14 +126,14 @@ The app is a small Node server plus Python. A `Dockerfile` and `render.yaml` are
 
 ```bash
 docker build -t cs50p-studio .
-docker run --rm -p 4173:4173 cs50p-studio
+docker run --rm -p 4173:4173 -v cs50p-data:/app/data cs50p-studio
 ```
 
-Open http://127.0.0.1:4173.
+Open http://127.0.0.1:4173. The named volume keeps the SQLite database across container restarts.
 
 ### Render
 
-Create a new Render **Web Service** from the repository. Render will detect the Dockerfile. Set `HOST=0.0.0.0` and let Render supply `PORT`; the included `render.yaml` does this for you.
+Create a new Render **Web Service** from the repository. Render will detect the Dockerfile. Set `HOST=0.0.0.0` and let Render supply `PORT`; the included `render.yaml` does this for you. Render’s free instances have an ephemeral filesystem, so attach a persistent disk mounted at `/app/data` (a paid instance type is required) if you need saved progress to survive deploys.
 
 > **Hosted security note:** this app executes arbitrary Python submitted by visitors. It is designed for local use and demos. Before exposing it widely, add rate limits and stronger process/container isolation. See [SECURITY.md](./SECURITY.md).
 
@@ -127,6 +141,7 @@ Create a new Render **Web Service** from the repository. Render will detect the 
 
 ```
 server/index.ts              Express API, grading runner, interactive WebSocket terminal
+server/db.ts                 SQLite progress database and recovery codes
 src/App.tsx                  Workspace state, tabs, week selection, progress, shortcuts
 src/data/course.ts           Core lessons for Weeks 0, 2, 3 + lectures and shorts
 src/data/course-rest.ts      Lessons for Weeks 1, 4–9

@@ -15,9 +15,11 @@ import { LESSONS, getLesson } from './data/course';
 import { PROBLEMS, getProblem } from './data/problems';
 import { WEEKS, getWeekById, weekForFile, weekLabel } from './data/curriculum';
 import { buildInitialFiles, getStarter, DEFAULT_RUN_PATH, STARTERS } from './data/workspace';
-import type { ActivityView, AppTheme, GradeResult, GradeState, Tab } from './types';
+import type { ActivityView, AppTheme, GradeResult, GradeState, SyncInfo, Tab } from './types';
 
 const STORAGE_KEY = 'cs50p-studio-v1';
+const SYNC_CODE_KEY = 'cs50p-studio-sync-code';
+const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 interface PersistedState {
   files?: Record<string, string>;
@@ -25,6 +27,13 @@ interface PersistedState {
   solvedProblems?: string[];
   quizAnswers?: Record<string, number>;
   theme?: AppTheme;
+}
+
+interface ProgressRecord {
+  code: string;
+  data: PersistedState;
+  createdAt: string;
+  updatedAt: string;
 }
 
 function loadPersisted(): PersistedState {
@@ -36,6 +45,57 @@ function loadPersisted(): PersistedState {
   } catch {
     return {};
   }
+}
+
+function loadSyncCode(): string | null {
+  try {
+    return normalizeCodeInput(localStorage.getItem(SYNC_CODE_KEY) ?? '');
+  } catch {
+    return null;
+  }
+}
+
+function storeSyncCode(code: string | null): void {
+  try {
+    if (code) localStorage.setItem(SYNC_CODE_KEY, code);
+    else localStorage.removeItem(SYNC_CODE_KEY);
+  } catch {
+    // Storage can be unavailable in private or restricted browsers.
+  }
+}
+
+function normalizeCodeInput(raw: string): string | null {
+  const code = raw.toUpperCase().replace(/[^0-9A-Z]/g, '');
+  if (code.length !== 12) return null;
+  if ([...code].some((character) => !CODE_ALPHABET.includes(character))) return null;
+  return code;
+}
+
+async function readProgress(code?: string | null): Promise<ProgressRecord | null> {
+  const response = await fetch(code ? `/api/progress/${encodeURIComponent(code)}` : '/api/progress');
+  if (response.status === 404 || response.status === 204) return null;
+  if (!response.ok) throw new Error(`Progress lookup failed (${response.status}).`);
+  return (await response.json()) as ProgressRecord;
+}
+
+async function createProgress(snapshot: PersistedState): Promise<ProgressRecord> {
+  const response = await fetch('/api/progress', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: snapshot }),
+  });
+  if (!response.ok) throw new Error(`Progress creation failed (${response.status}).`);
+  return (await response.json()) as ProgressRecord;
+}
+
+async function putProgress(code: string, snapshot: PersistedState): Promise<ProgressRecord> {
+  const response = await fetch(`/api/progress/${encodeURIComponent(code)}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: snapshot }),
+  });
+  if (!response.ok) throw new Error(`Progress save failed (${response.status}).`);
+  return (await response.json()) as ProgressRecord;
 }
 
 function isNarrowScreen(): boolean {
@@ -75,6 +135,12 @@ export default function App() {
     initial.quizAnswers && typeof initial.quizAnswers === 'object' ? initial.quizAnswers : {},
   );
   const [theme, setTheme] = useState<AppTheme>(() => (initial.theme === 'harvard' ? 'harvard' : 'midnight'));
+  const [syncInfo, setSyncInfo] = useState<SyncInfo>(() => ({
+    status: 'connecting',
+    code: loadSyncCode(),
+    updatedAt: null,
+  }));
+  const [syncReady, setSyncReady] = useState(false);
 
   const [tabs, setTabs] = useState<Tab[]>([WELCOME_TAB]);
   const [activeTabId, setActiveTabId] = useState<string | null>(WELCOME_TAB.id);
@@ -89,6 +155,32 @@ export default function App() {
 
   const terminalRef = useRef<TerminalHandle>(null);
   const gradingRef = useRef<Set<string>>(new Set());
+  const saveSeqRef = useRef(0);
+
+  const applyRemoteSnapshot = useCallback((snapshot: PersistedState) => {
+    const mergedFiles: Record<string, string> = { ...buildInitialFiles() };
+    if (snapshot.files && typeof snapshot.files === 'object') {
+      for (const [path, content] of Object.entries(snapshot.files)) {
+        if (typeof content === 'string') mergedFiles[path] = content;
+      }
+    }
+    filesRef.current = mergedFiles;
+    setFiles(mergedFiles);
+    setCompletedLessons(
+      Array.isArray(snapshot.completedLessons)
+        ? snapshot.completedLessons.filter((id) => LESSONS.some((lesson) => lesson.id === id))
+        : [],
+    );
+    setSolvedProblems(
+      Array.isArray(snapshot.solvedProblems)
+        ? snapshot.solvedProblems.filter((id) => PROBLEMS.some((problem) => problem.id === id))
+        : [],
+    );
+    setQuizAnswers(
+      snapshot.quizAnswers && typeof snapshot.quizAnswers === 'object' ? snapshot.quizAnswers : {},
+    );
+    setTheme(snapshot.theme === 'harvard' ? 'harvard' : 'midnight');
+  }, []);
 
   useEffect(() => {
     try {
@@ -100,6 +192,74 @@ export default function App() {
       // Storage can be unavailable in private or restricted browsers.
     }
   }, [files, completedLessons, solvedProblems, quizAnswers, theme]);
+
+  useEffect(() => {
+    let active = true;
+    const localSnapshot: PersistedState = {
+      files: filesRef.current,
+      completedLessons,
+      solvedProblems,
+      quizAnswers,
+      theme,
+    };
+
+    const bootstrap = async () => {
+      const storedCode = loadSyncCode();
+      try {
+        let record = await readProgress(storedCode);
+        if (!record && storedCode) {
+          record = await putProgress(storedCode, localSnapshot);
+        } else if (!record) {
+          record = await createProgress(localSnapshot);
+        }
+        if (!active || !record) return;
+        applyRemoteSnapshot(record.data);
+        storeSyncCode(record.code);
+        setSyncInfo({ status: 'saved', code: record.code, updatedAt: record.updatedAt });
+      } catch {
+        if (!active) return;
+        setSyncInfo({
+          status: 'local',
+          code: storedCode,
+          updatedAt: null,
+          error: 'The progress database is unavailable. Changes are still saved in this browser.',
+        });
+      } finally {
+        if (active) setSyncReady(true);
+      }
+    };
+
+    void bootstrap();
+    return () => {
+      active = false;
+    };
+  }, [applyRemoteSnapshot]);
+
+  useEffect(() => {
+    if (!syncReady || !syncInfo.code) return;
+    const code = syncInfo.code;
+    const snapshot: PersistedState = { files, completedLessons, solvedProblems, quizAnswers, theme };
+    setSyncInfo((previous) =>
+      previous.status === 'saving' ? previous : { ...previous, status: 'saving', error: undefined },
+    );
+    const token = ++saveSeqRef.current;
+    const timer = window.setTimeout(() => {
+      putProgress(code, snapshot)
+        .then((record) => {
+          if (saveSeqRef.current !== token) return;
+          setSyncInfo({ status: 'saved', code, updatedAt: record.updatedAt });
+        })
+        .catch(() => {
+          if (saveSeqRef.current !== token) return;
+          setSyncInfo((previous) => ({
+            ...previous,
+            status: 'error',
+            error: 'Could not save to the database. It will retry on your next change.',
+          }));
+        });
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [files, completedLessons, solvedProblems, quizAnswers, theme, syncReady, syncInfo.code]);
 
   useEffect(() => {
     let cancelled = false;
@@ -307,6 +467,25 @@ export default function App() {
     setQuizAnswers({});
     setGradeState({});
   }, []);
+
+  const connectSyncCode = useCallback(
+    async (raw: string): Promise<{ ok: boolean; error?: string }> => {
+      const code = normalizeCodeInput(raw);
+      if (!code) return { ok: false, error: 'Enter the full 12-character recovery code.' };
+      try {
+        const record = await readProgress(code);
+        if (!record) return { ok: false, error: 'No progress was found for that recovery code.' };
+        applyRemoteSnapshot(record.data);
+        storeSyncCode(record.code);
+        setSyncInfo({ status: 'saved', code: record.code, updatedAt: record.updatedAt });
+        setSyncReady(true);
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Could not reach the progress database.' };
+      }
+    },
+    [applyRemoteSnapshot],
+  );
 
   const handleRunShortcut = useCallback(() => {
     runFile();
@@ -587,6 +766,8 @@ export default function App() {
         totalProblems={PROBLEMS.length}
         theme={theme}
         onSetTheme={setTheme}
+        syncInfo={syncInfo}
+        onConnectSync={connectSyncCode}
         onClose={() => setSettingsOpen(false)}
         onResetCurrentFile={resetCurrentFile}
         onResetWorkspace={resetWorkspace}
