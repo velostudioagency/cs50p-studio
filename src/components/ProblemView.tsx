@@ -8,7 +8,6 @@ import {
   ChevronRight,
   Clock,
   ExternalLink,
-  FileCode,
   Lightbulb,
   Loader,
   Play,
@@ -19,6 +18,7 @@ import type { Problem } from '../data/problems';
 import { getWeek, problemsForWeek } from '../data/curriculum';
 import type { GradeEntry } from '../types';
 import { InlineText } from './LessonView';
+import FileTypeIcon from './FileTypeIcon';
 
 interface ProblemViewProps {
   problem: Problem;
@@ -104,7 +104,7 @@ export default function ProblemView({
           </div>
           <div className="problem-header-actions">
             <button className="secondary-btn" onClick={() => onOpenFile(problem.entry)}>
-              <FileCode size={15} /> Open in editor
+              <FileTypeIcon name={problem.entry} size={15} /> Open in editor
             </button>
             {problem.capstone ? (
               <button className="primary-btn" onClick={() => onToggleSolved(problem.id)}>
@@ -121,7 +121,7 @@ export default function ProblemView({
         </div>
 
         <div className="problem-file-bar">
-          <FileCode size={14} />
+          <FileTypeIcon name={problem.entry} size={14} />
           <span>Your file</span>
           <button className="file-pill" onClick={() => onOpenFile(problem.entry)}>
             {problem.entry}
