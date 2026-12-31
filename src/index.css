@@ -1171,23 +1171,23 @@ kbd {
 }
 .editor-cm .cm-scroller {
   padding-right: 88px;
-  font-family: 'Cascadia Code', Consolas, 'Courier New', monospace;
+  font-family: Consolas, 'Courier New', monospace;
   font-size: 14px;
   font-weight: 400;
-  line-height: 1.5;
-  letter-spacing: 0.2px;
+  line-height: 1.35;
+  letter-spacing: 0;
 }
 .editor-cm .cm-gutters {
   background: #1e1e1e;
   border-right: none;
-  color: #6e7681;
+  color: #858585;
 }
 .editor-cm .cm-lineNumbers .cm-gutterElement {
   padding: 0 14px 0 8px;
 }
 .editor-cm .cm-activeLineGutter {
   background: transparent;
-  color: #d4d4d4;
+  color: #c6c6c6;
 }
 .editor-cm .cm-activeLine {
   background: #282828;
