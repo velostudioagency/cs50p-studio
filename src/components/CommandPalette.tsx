@@ -82,7 +82,7 @@ export default function CommandPalette({ open, commands, onClose }: CommandPalet
             ref={inputRef}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Type a command or search lessons, problems, and files…"
+            placeholder="Type a command or search lessons and problems…"
             onKeyDown={(event) => {
               if (event.key === 'ArrowDown') {
                 event.preventDefault();

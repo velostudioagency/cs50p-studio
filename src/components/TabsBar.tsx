@@ -103,6 +103,12 @@ export default function TabsBar({
                 setDraggingId(null);
                 setDropTarget(null);
               }}
+              onAuxClick={(event) => {
+                if (event.button === 1) {
+                  event.preventDefault();
+                  onClose(tab.id);
+                }
+              }}
               onClick={() => onSelect(tab.id)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {

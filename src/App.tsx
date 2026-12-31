@@ -10,6 +10,7 @@ import EditorView from './components/EditorView';
 import Terminal, { type TerminalHandle } from './components/Terminal';
 import StatusBar from './components/StatusBar';
 import CommandPalette, { type PaletteCommand } from './components/CommandPalette';
+import QuickOpen, { type QuickOpenFile } from './components/QuickOpen';
 import SettingsModal from './components/SettingsModal';
 import { LESSONS, getLesson } from './data/course';
 import { PROBLEMS, getProblem } from './data/problems';
@@ -204,6 +205,7 @@ export default function App() {
     typeof initial.panelOpen === 'boolean' ? initial.panelOpen : false,
   );
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [quickOpenOpen, setQuickOpenOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [gradeState, setGradeState] = useState<GradeState>({});
   const [pythonVersion, setPythonVersion] = useState('3');
@@ -633,12 +635,23 @@ export default function App() {
     runFile();
   }, [runFile]);
 
+  const quickOpenFiles = useMemo<QuickOpenFile[]>(
+    () =>
+      Object.keys(files)
+        .map((path) => ({ path, name: path.split('/').pop() ?? path }))
+        .sort((a, b) => a.path.localeCompare(b.path)),
+    [files],
+  );
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const mod = event.ctrlKey || event.metaKey;
       if (mod && event.shiftKey && event.key.toLowerCase() === 'p') {
         event.preventDefault();
         setPaletteOpen(true);
+      } else if (mod && event.key.toLowerCase() === 'p') {
+        event.preventDefault();
+        setQuickOpenOpen(true);
       } else if (mod && event.key.toLowerCase() === 'b') {
         event.preventDefault();
         setSidebarOpen((open) => !open);
@@ -650,12 +663,13 @@ export default function App() {
         handleRunShortcut();
       } else if (event.key === 'Escape') {
         if (paletteOpen) setPaletteOpen(false);
+        if (quickOpenOpen) setQuickOpenOpen(false);
         if (settingsOpen) setSettingsOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleRunShortcut, paletteOpen, settingsOpen]);
+  }, [handleRunShortcut, paletteOpen, quickOpenOpen, settingsOpen]);
 
   const handleActivitySelect = (view: ActivityView) => {
     if (view === activity && sidebarOpen) {
@@ -686,6 +700,13 @@ export default function App() {
         category: 'View',
         hint: 'Ctrl+`',
         action: () => setPanelOpen((open) => !open),
+      },
+      {
+        id: 'cmd-quick-open',
+        label: 'Quick open file by name',
+        category: 'View',
+        hint: 'Ctrl+P',
+        action: () => setQuickOpenOpen(true),
       },
       {
         id: 'cmd-sidebar',
@@ -899,6 +920,12 @@ export default function App() {
       />
 
       <CommandPalette open={paletteOpen} commands={commands} onClose={() => setPaletteOpen(false)} />
+      <QuickOpen
+        open={quickOpenOpen}
+        files={quickOpenFiles}
+        onOpen={(path) => openFile(path)}
+        onClose={() => setQuickOpenOpen(false)}
+      />
 
       <SettingsModal
         open={settingsOpen}
