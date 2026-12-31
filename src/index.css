@@ -1207,6 +1207,10 @@ kbd {
 .editor-cm .cm-selectionBackground {
   background: #264f78 !important;
 }
+.editor-cm .cm-selectionMatch {
+  background-color: #add6ff26;
+  border-radius: 2px;
+}
 .editor-minimap {
   position: absolute;
   top: 0;
