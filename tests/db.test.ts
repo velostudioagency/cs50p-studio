@@ -16,6 +16,15 @@ test('creates, reads, and updates progress records', () => {
     solvedProblems: ['indoor'],
     quizAnswers: { 'w0-quiz-1': 1 },
     theme: 'harvard',
+    tabs: [
+      { id: 'lesson:welcome', kind: 'lesson', lessonId: 'welcome' },
+      { id: 'file:hello.py', kind: 'file', path: 'hello.py' },
+    ],
+    activeTabId: 'file:hello.py',
+    selectedWeekId: 'week0',
+    activity: 'explorer',
+    sidebarOpen: true,
+    panelOpen: false,
   });
 
   assert.equal(created.code.length, 12);
@@ -26,6 +35,10 @@ test('creates, reads, and updates progress records', () => {
   assert.ok(loaded);
   assert.deepEqual(loaded.data.completedLessons, ['w0-hello']);
   assert.equal(loaded.data.files?.['hello.py'], 'print("hello")');
+  assert.equal(loaded.data.activeTabId, 'file:hello.py');
+  assert.equal(loaded.data.selectedWeekId, 'week0');
+  assert.equal(loaded.data.activity, 'explorer');
+  assert.equal(loaded.data.tabs?.length, 2);
 
   const updated = db.saveProgress(created.code, {
     ...loaded.data,
@@ -56,6 +69,15 @@ test('sanitizes persisted snapshots', () => {
     solvedProblems: 'nope',
     quizAnswers: { q1: 1, q2: 'second' },
     theme: 'neon',
+    tabs: [
+      { id: 'lesson:welcome', kind: 'lesson', lessonId: 'welcome' },
+      { id: 'bad', kind: 'file', path: 4 },
+    ],
+    activeTabId: 'lesson:welcome',
+    selectedWeekId: 'week9',
+    activity: 'learn',
+    sidebarOpen: false,
+    panelOpen: true,
     extra: 'dropped',
   });
 
@@ -65,6 +87,12 @@ test('sanitizes persisted snapshots', () => {
   assert.equal(snapshot.solvedProblems, undefined);
   assert.deepEqual(snapshot.quizAnswers, { q1: 1 });
   assert.equal(snapshot.theme, undefined);
+  assert.deepEqual(snapshot.tabs, [{ id: 'lesson:welcome', kind: 'lesson', lessonId: 'welcome' }]);
+  assert.equal(snapshot.activeTabId, 'lesson:welcome');
+  assert.equal(snapshot.selectedWeekId, 'week9');
+  assert.equal(snapshot.activity, 'learn');
+  assert.equal(snapshot.sidebarOpen, false);
+  assert.equal(snapshot.panelOpen, true);
   assert.equal('extra' in snapshot, false);
   assert.equal(db.sanitizeSnapshot('not-an-object'), null);
 });
