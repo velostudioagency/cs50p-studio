@@ -21,6 +21,7 @@ test('creates, reads, and updates progress records', () => {
       { id: 'file:hello.py', kind: 'file', path: 'hello.py' },
     ],
     activeTabId: 'file:hello.py',
+    splitTabId: 'lesson:welcome',
     selectedWeekId: 'week0',
     activity: 'explorer',
     sidebarOpen: true,
@@ -36,6 +37,7 @@ test('creates, reads, and updates progress records', () => {
   assert.deepEqual(loaded.data.completedLessons, ['w0-hello']);
   assert.equal(loaded.data.files?.['hello.py'], 'print("hello")');
   assert.equal(loaded.data.activeTabId, 'file:hello.py');
+  assert.equal(loaded.data.splitTabId, 'lesson:welcome');
   assert.equal(loaded.data.selectedWeekId, 'week0');
   assert.equal(loaded.data.activity, 'explorer');
   assert.equal(loaded.data.tabs?.length, 2);
@@ -74,6 +76,7 @@ test('sanitizes persisted snapshots', () => {
       { id: 'bad', kind: 'file', path: 4 },
     ],
     activeTabId: 'lesson:welcome',
+    splitTabId: 'lesson:welcome',
     selectedWeekId: 'week9',
     activity: 'learn',
     sidebarOpen: false,

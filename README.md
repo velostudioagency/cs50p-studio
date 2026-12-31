@@ -44,7 +44,7 @@ The course map contains 70 lessons and 39 problems, with two themes.
 
 - **VS Code-style shell**: working menus, activity bar, week-aware explorer, file-type icons, tabs, breadcrumbs, status bar, and settings.
 - **Python editor**: CodeMirror with VS Code Dark+ colors, Python syntax highlighting, indentation guides, a minimap, double-click word selection, and matching-occurrence highlights.
-- **Workspace navigation**: drag to reorder tabs, middle-click to close a tab, and press `Ctrl+P` for Quick Open file search.
+- **Workspace navigation**: drag to reorder tabs, middle-click to close a tab, right-click for tab actions, use the overflow menu to jump to hidden tabs, open a side-by-side editor split, and press `Ctrl+P` for Quick Open file search.
 - **Session restore**: open tabs, the active file, selected week, sidebar, and terminal state are remembered when you come back.
 - **Python execution**: a local WebSocket terminal runs Python 3 on your machine with stdin and an EOF button.
 - **Local checks**: exact output matching, `contains` and regex checks, function-level checks, and class checks with properties and expected exceptions.

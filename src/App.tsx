@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BookOpen, Code, FileCode, ListChecks } from 'lucide-react';
+import { BookOpen, Code, FileCode, ListChecks, X } from 'lucide-react';
 import TitleBar from './components/TitleBar';
 import ActivityBar from './components/ActivityBar';
 import Sidebar from './components/Sidebar';
-import TabsBar from './components/TabsBar';
+import TabsBar, { resolveTitle as resolveTabTitle } from './components/TabsBar';
 import LessonView from './components/LessonView';
 import ProblemView from './components/ProblemView';
 import EditorView from './components/EditorView';
@@ -30,6 +30,7 @@ interface PersistedState {
   theme?: AppTheme;
   tabs?: Tab[];
   activeTabId?: string | null;
+  splitTabId?: string | null;
   selectedWeekId?: string;
   activity?: ActivityView;
   sidebarOpen?: boolean;
@@ -190,6 +191,9 @@ export default function App() {
       ? initial.activeTabId
       : savedTabs[0].id;
   });
+  const [splitTabId, setSplitTabId] = useState<string | null>(() =>
+    typeof initial.splitTabId === 'string' ? initial.splitTabId : null,
+  );
   const [activity, setActivity] = useState<ActivityView>(
     () => normalizeActivity(initial.activity) ?? 'explorer',
   );
@@ -245,6 +249,11 @@ export default function App() {
           ? snapshot.activeTabId
           : savedTabs[0].id,
       );
+      setSplitTabId(
+        typeof snapshot.splitTabId === 'string' && savedTabs.some((tab) => tab.id === snapshot.splitTabId)
+          ? snapshot.splitTabId
+          : null,
+      );
     }
     if (snapshot.selectedWeekId && WEEKS.some((week) => week.id === snapshot.selectedWeekId)) {
       setSelectedWeekId(snapshot.selectedWeekId);
@@ -267,6 +276,7 @@ export default function App() {
           theme,
           tabs,
           activeTabId,
+          splitTabId,
           selectedWeekId,
           activity,
           sidebarOpen,
@@ -284,6 +294,7 @@ export default function App() {
     theme,
     tabs,
     activeTabId,
+    splitTabId,
     selectedWeekId,
     activity,
     sidebarOpen,
@@ -300,6 +311,7 @@ export default function App() {
       theme,
       tabs,
       activeTabId,
+      splitTabId,
       selectedWeekId,
       activity,
       sidebarOpen,
@@ -349,6 +361,7 @@ export default function App() {
       theme,
       tabs,
       activeTabId,
+      splitTabId,
       selectedWeekId,
       activity,
       sidebarOpen,
@@ -382,6 +395,7 @@ export default function App() {
     theme,
     tabs,
     activeTabId,
+    splitTabId,
     selectedWeekId,
     activity,
     sidebarOpen,
@@ -406,6 +420,7 @@ export default function App() {
   }, []);
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+  const splitTab = splitTabId ? tabs.find((tab) => tab.id === splitTabId) ?? null : null;
   const activeLesson = activeTab?.kind === 'lesson' ? getLesson(activeTab.lessonId) : undefined;
   const activeProblem = activeTab?.kind === 'problem' ? getProblem(activeTab.problemId) : undefined;
   const activeFileTab = activeTab?.kind === 'file' ? activeTab : null;
@@ -417,6 +432,12 @@ export default function App() {
   const runnableLabel = runnablePath.split('/').pop() ?? runnablePath;
   const activeWeek = getWeekById(selectedWeekId);
   const activeWeekLabel = weekLabel(activeWeek);
+
+  useEffect(() => {
+    if (splitTabId && !tabs.some((tab) => tab.id === splitTabId)) {
+      setSplitTabId(null);
+    }
+  }, [tabs, splitTabId]);
 
   useEffect(() => {
     if (!activeTab) return;
@@ -471,9 +492,50 @@ export default function App() {
       if (activeTabId === id) {
         setActiveTabId(nextTabs.length > 0 ? nextTabs[Math.min(index, nextTabs.length - 1)].id : null);
       }
+      setSplitTabId((current) => (current === id ? null : current));
     },
     [tabs, activeTabId],
   );
+
+  const closeOtherTabs = useCallback(
+    (id: string) => {
+      const tab = tabs.find((item) => item.id === id);
+      if (!tab) return;
+      setTabs([tab]);
+      setActiveTabId(id);
+      setSplitTabId((current) => (current === id ? current : null));
+    },
+    [tabs],
+  );
+
+  const closeTabsToRight = useCallback(
+    (id: string) => {
+      const index = tabs.findIndex((tab) => tab.id === id);
+      if (index === -1) return;
+      const nextTabs = tabs.slice(0, index + 1);
+      setTabs(nextTabs);
+      if (!nextTabs.some((tab) => tab.id === activeTabId)) setActiveTabId(id);
+      setSplitTabId((current) =>
+        current && nextTabs.some((tab) => tab.id === current) ? current : null,
+      );
+    },
+    [tabs, activeTabId],
+  );
+
+  const closeAllTabs = useCallback(() => {
+    setTabs([]);
+    setActiveTabId(null);
+    setSplitTabId(null);
+  }, []);
+
+  const openToSide = useCallback(
+    (id: string) => {
+      if (tabs.some((tab) => tab.id === id)) setSplitTabId(id);
+    },
+    [tabs],
+  );
+
+  const closeSideEditor = useCallback(() => setSplitTabId(null), []);
 
   const reorderTabs = useCallback(
     (sourceId: string, targetId: string, side: 'before' | 'after') => {
@@ -771,76 +833,85 @@ export default function App() {
   );
 
   const currentProblemId = activeProblem?.id ?? null;
-  let content: ReactNode;
 
-  if (!activeTab) {
-    content = (
-      <div className="empty-state">
-        <div className="empty-mark">
-          <Code size={30} />
+  const renderTabContent = (tab: Tab | null): ReactNode => {
+    if (!tab) {
+      return (
+        <div className="empty-state">
+          <div className="empty-mark">
+            <Code size={30} />
+          </div>
+          <h1>Your workspace is ready</h1>
+          <p>Open a lesson, a problem, or a workspace file to start coding.</p>
+          <div className="empty-actions">
+            <button className="primary-btn" onClick={() => openLesson('welcome')}>
+              <BookOpen size={16} /> Open Welcome lesson
+            </button>
+            <button className="secondary-btn" onClick={() => openProblem('indoor')}>
+              <ListChecks size={16} /> Open Problem Set 0
+            </button>
+          </div>
+          <div className="empty-tips">
+            <span>
+              <kbd>F5</kbd> Run current file
+            </span>
+            <span>
+              <kbd>Ctrl+Shift+P</kbd> Command palette
+            </span>
+            <span>
+              <kbd>Ctrl+`</kbd> Terminal
+            </span>
+          </div>
         </div>
-        <h1>Your workspace is ready</h1>
-        <p>Open a lesson, a problem, or a workspace file to start coding.</p>
-        <div className="empty-actions">
-          <button className="primary-btn" onClick={() => openLesson('welcome')}>
-            <BookOpen size={16} /> Open Welcome lesson
-          </button>
-          <button className="secondary-btn" onClick={() => openProblem('indoor')}>
-            <ListChecks size={16} /> Open Problem Set 0
-          </button>
-        </div>
-        <div className="empty-tips">
-          <span>
-            <kbd>F5</kbd> Run current file
-          </span>
-          <span>
-            <kbd>Ctrl+Shift+P</kbd> Command palette
-          </span>
-          <span>
-            <kbd>Ctrl+`</kbd> Terminal
-          </span>
-        </div>
-      </div>
-    );
-  } else if (activeLesson) {
-    content = (
-      <LessonView
-        key={activeLesson.id}
-        lesson={activeLesson}
-        completed={completedLessons.includes(activeLesson.id)}
-        quizAnswers={quizAnswers}
-        onAnswer={answerQuiz}
-        onMarkComplete={() => markLessonComplete(activeLesson.id)}
-        onToggleComplete={() => toggleLessonComplete(activeLesson.id)}
-        onOpenLesson={openLesson}
-        onOpenProblem={openProblem}
-        onOpenPractice={openFile}
-      />
-    );
-  } else if (activeProblem) {
-    content = (
-      <ProblemView
-        key={activeProblem.id}
-        problem={activeProblem}
-        solved={solvedProblems.includes(activeProblem.id)}
-        grade={gradeState[activeProblem.id]}
-        onGrade={() => void gradeProblem(activeProblem.id)}
-        onOpenFile={openFile}
-        onOpenProblem={openProblem}
-        onToggleSolved={toggleProblemSolved}
-      />
-    );
-  } else if (activeFileTab) {
-    content = (
+      );
+    }
+    if (tab.kind === 'lesson') {
+      const lesson = getLesson(tab.lessonId);
+      if (!lesson) return null;
+      return (
+        <LessonView
+          key={lesson.id}
+          lesson={lesson}
+          completed={completedLessons.includes(lesson.id)}
+          quizAnswers={quizAnswers}
+          onAnswer={answerQuiz}
+          onMarkComplete={() => markLessonComplete(lesson.id)}
+          onToggleComplete={() => toggleLessonComplete(lesson.id)}
+          onOpenLesson={openLesson}
+          onOpenProblem={openProblem}
+          onOpenPractice={openFile}
+        />
+      );
+    }
+    if (tab.kind === 'problem') {
+      const problem = getProblem(tab.problemId);
+      if (!problem) return null;
+      return (
+        <ProblemView
+          key={problem.id}
+          problem={problem}
+          solved={solvedProblems.includes(problem.id)}
+          grade={gradeState[problem.id]}
+          onGrade={() => void gradeProblem(problem.id)}
+          onOpenFile={openFile}
+          onOpenProblem={openProblem}
+          onToggleSolved={toggleProblemSolved}
+        />
+      );
+    }
+    return (
       <EditorView
-        key={activeFileTab.path}
-        path={activeFileTab.path}
-        value={files[activeFileTab.path] ?? ''}
+        key={tab.path}
+        path={tab.path}
+        value={files[tab.path] ?? ''}
         onChange={handleFileChange}
         theme={theme}
       />
     );
-  }
+  };
+
+  const content = renderTabContent(activeTab);
+  const sideContent = renderTabContent(splitTab);
 
   return (
     <div className="app" data-theme={theme}>
@@ -891,16 +962,41 @@ export default function App() {
           <TabsBar
             tabs={tabs}
             activeTabId={activeTabId}
+            splitTabId={splitTabId}
             runnableLabel={runnableLabel}
             panelOpen={panelOpen}
             onSelect={setActiveTabId}
             onClose={closeTab}
+            onCloseOthers={closeOtherTabs}
+            onCloseToRight={closeTabsToRight}
+            onCloseAll={closeAllTabs}
+            onOpenToSide={openToSide}
+            onCloseSideEditor={closeSideEditor}
             onReorder={reorderTabs}
             onRun={() => runFile()}
             onTogglePanel={() => setPanelOpen((open) => !open)}
           />
 
-          <div className="content-area">{content}</div>
+          <div className={`content-area ${splitTab ? 'split' : ''}`}>
+            <div className="editor-group main-editor">{content}</div>
+            {splitTab && (
+              <section className="editor-group split-editor" aria-label="Side editor">
+                <div className="split-pane-header">
+                  <span>Side editor</span>
+                  <span className="split-pane-title">{resolveTabTitle(splitTab)}</span>
+                  <button
+                    className="split-pane-close"
+                    onClick={closeSideEditor}
+                    title="Close side editor"
+                    aria-label="Close side editor"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+                <div className="split-pane-body">{sideContent}</div>
+              </section>
+            )}
+          </div>
 
           <Terminal
             ref={terminalRef}
