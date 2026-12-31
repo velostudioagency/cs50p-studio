@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { Lesson, LessonBlock, QuizQuestion } from '../data/course';
 import { getFirstProblemForWeek, getWeek, lessonsForWeek } from '../data/curriculum';
+import { PdfIcon } from './FileTypeIcon';
 
 interface LessonViewProps {
   lesson: Lesson;
@@ -163,7 +164,7 @@ function LectureCard({ lesson }: { lesson: Lesson }) {
   const links = [
     { label: 'CS50 Video Player', url: lecture.videoUrl, icon: Film },
     { label: 'Lecture notes', url: lecture.notesUrl, icon: BookOpen },
-    { label: 'Slides (PDF)', url: lecture.slidesUrl, icon: FileCode },
+    { label: 'Slides (PDF)', url: lecture.slidesUrl, icon: PdfIcon },
     { label: 'Source code', url: lecture.sourceUrl, icon: CodeIcon },
   ];
   return (

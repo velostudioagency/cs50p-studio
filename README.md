@@ -7,7 +7,9 @@ An open-source, VS Code-style interactive learning workspace for [CS50's Introdu
 
 Read a short lesson, edit a real Python file, run it in an integrated terminal, and test your work with instant feedback — all in one browser window on your own machine.
 
-![CS50P Studio](./docs/preview.png)
+![CS50P Studio lecture workspace](./docs/preview.png)
+
+![CS50P Studio Python editor](./docs/editor-preview.png)
 
 > **Unofficial project.** CS50P Studio is not affiliated with or endorsed by Harvard University or CS50. All lessons and local checks are written for this app. Official course videos, notes, problem sets, and grading belong to CS50.
 
@@ -93,9 +95,7 @@ The recovery code is a private capability key, not a user account or authenticat
 
 ## Themes
 
-Switch between **Midnight** and **Harvard** using the pill in the title bar, **Settings → Appearance**, the **View** menu, or the command palette. Your choice is saved with your progress.
-
-![Harvard theme](./docs/harvard-preview.png)
+Switch between **Midnight** (VS Code dark) and **Harvard** (warm ivory chrome, crimson accents, and serif reading surfaces) using the pill in the title bar, **Settings → Appearance**, the **View** menu, or the command palette. Your choice is saved with your progress.
 
 ## How checking works
 

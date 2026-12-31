@@ -27,6 +27,25 @@ function PythonIcon({ size }: { size: number }) {
   );
 }
 
+export function PdfIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      className="file-type-icon pdf-icon"
+      aria-hidden="true"
+    >
+      <path d="M3.4 1.5h6.3l3.4 3.5v9.5a1 1 0 0 1-1 1H3.4a1 1 0 0 1-1-1V2.5a1 1 0 0 1 1-1Z" fill="#D93025" />
+      <path d="M9.7 1.5v3.5h3.4" fill="#F8B4B0" />
+      <rect x="2.5" y="8.3" width="9.3" height="4.1" rx="0.8" fill="#fff" />
+      <text x="7.15" y="11.45" textAnchor="middle" fontFamily="Arial, sans-serif" fontSize="3.05" fontWeight="700" fill="#D93025">
+        PDF
+      </text>
+    </svg>
+  );
+}
+
 function CsvIcon({ size }: { size: number }) {
   return (
     <svg
