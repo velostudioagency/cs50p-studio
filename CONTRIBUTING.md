@@ -31,7 +31,7 @@ Open http://127.0.0.1:4173. For hot reload, use `npm run dev`.
 
 ## Adding or editing a problem
 
-1. Add a `Problem` object in `src/data/problems.ts` (Weeks 0, 2, 3) or `src/data/problems-rest.ts` (Weeks 1, 4–9).
+1. Add a `Problem` object in `src/data/problems.ts` (Weeks 0, 2, 3) or `src/data/problems-rest.ts` (Weeks 1 and 4 to 9).
 2. Give it a unique `id`, a `week`, an `entry` path, starter code, examples, hints, and at least one check.
 3. Use `cli` checks for full-program output or `functions` checks for functions and classes.
 4. Keep starter code incomplete so a new learner starts with real work to do.
@@ -39,9 +39,9 @@ Open http://127.0.0.1:4173. For hot reload, use `npm run dev`.
 
 Checks support:
 
-- `cli` — `expected` output, with optional `mode: 'contains' | 'regex'`.
-- `functions` — call functions, constructors, methods, and properties with optional `throws` for expected exceptions.
-- `capstone` — set `capstone: true` for a manual completion problem such as the final project.
+- `cli`: `expected` output, with optional `mode: 'contains' | 'regex'`.
+- `functions`: call functions, constructors, methods, and properties with optional `throws` for expected exceptions.
+- `capstone`: set `capstone: true` for a manual completion problem such as the final project.
 
 Only use packages available in a standard Python install for built-in checks. Anything third-party should be a clearly labelled studio adaptation with an offline standard-library path.
 

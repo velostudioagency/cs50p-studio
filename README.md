@@ -5,23 +5,21 @@
 
 An open-source, VS Code-style interactive learning workspace for [CS50's Introduction to Programming with Python](https://cs50.harvard.edu/python/).
 
-Read a short lesson, edit a real Python file, run it in an integrated terminal, and test your work with instant feedback — all in one browser window on your own machine.
+Read a lesson, edit a Python file, run it in the integrated terminal, and check your work without leaving the browser window.
 
 ![CS50P Studio lecture workspace](./docs/preview.png)
-
-![CS50P Studio Python editor](./docs/editor-preview.png)
 
 > **Unofficial project.** CS50P Studio is not affiliated with or endorsed by Harvard University or CS50. All lessons and local checks are written for this app. Official course videos, notes, problem sets, and grading belong to CS50.
 
 ## Why this exists
 
-CS50P is a great course, but watching lectures and switching between a browser, an editor, and a terminal can slow down the first few weeks. This studio puts the whole practice loop in one place:
+CS50P covers a lot of material, and switching between lecture pages, an editor, and a terminal adds work when you are still learning the basics. This studio keeps the practice steps in one window:
 
-- **Learn** — focused lessons and quizzes for every week.
-- **Code** — a CodeMirror editor with the starter files already there.
-- **Run** — a real Python 3 terminal that supports interactive `input()` and EOF.
-- **Prove it** — local checks that behave like a friendly `check50`, with exact feedback.
-- **Finish** — a guided Final Project capstone with manual completion.
+- **Learn**: short lessons and quizzes for each week.
+- **Code**: starter files open in the editor.
+- **Run**: a Python 3 terminal with support for `input()` and EOF.
+- **Check**: local checks that behave like `check50`.
+- **Finish**: a guided Final Project capstone with manual completion.
 
 ## What is included
 
@@ -40,21 +38,23 @@ All ten CS50P weeks are playable:
 | Week 8 | Object-Oriented Programming | 7 lessons + Lecture 8 | Seasons of Love, Cookie Jar |
 | Week 9 | Et Cetera | 7 lessons + Lecture 9 | Final Project capstone |
 
-**70 lessons. 39 problems. 2 themes.**
+The course map contains 70 lessons and 39 problems, with two themes.
 
 ### Highlights
 
-- **VS Code-style shell** — working menus, activity bar, week-aware explorer, file-type icons, tabs, breadcrumbs, status bar, and settings.
-- **Focused Python editor** — CodeMirror editor styled with VS Code Dark+ colors, Python syntax highlighting, indentation guides at every level, a minimap, double-click word selection, and matching-occurrence highlights.
-- **Workspace navigation** — drag to reorder tabs, middle-click to close a tab, and press `Ctrl+P` for Quick Open fuzzy file search.
-- **Session restore** — open tabs, the active file, selected week, sidebar, and terminal state are remembered when you come back.
-- **Real Python execution** — a local WebSocket terminal runs Python 3 on your machine with stdin and an EOF button.
-- **Flexible local checks** — exact output matching, `contains` and regex checks, function-level checks, and class checks with properties and expected exceptions.
-- **Practice data included** — every week has runnable example files; Week 6 includes sample text, CSV, and Python files for file problems.
-- **Final Project capstone** — guidance, starter structure, and manual completion in Week 9.
-- **Progress database** — completed lessons, quiz answers, solved problems, file edits, theme, and workspace state are saved to a server-side SQLite database. A recovery code restores progress after clearing browser data or switching devices.
-- **Two themes** — *Midnight* (classic VS Code dark) and *Harvard* (warm ivory chrome, crimson accents, parchment reading surfaces, and serif academic typography).
+- **VS Code-style shell**: working menus, activity bar, week-aware explorer, file-type icons, tabs, breadcrumbs, status bar, and settings.
+- **Python editor**: CodeMirror with VS Code Dark+ colors, Python syntax highlighting, indentation guides, a minimap, double-click word selection, and matching-occurrence highlights.
+- **Workspace navigation**: drag to reorder tabs, middle-click to close a tab, and press `Ctrl+P` for Quick Open file search.
+- **Session restore**: open tabs, the active file, selected week, sidebar, and terminal state are remembered when you come back.
+- **Python execution**: a local WebSocket terminal runs Python 3 on your machine with stdin and an EOF button.
+- **Local checks**: exact output matching, `contains` and regex checks, function-level checks, and class checks with properties and expected exceptions.
+- **Practice files**: each week has runnable examples. Week 6 includes sample text, CSV, and Python files for file problems.
+- **Final Project capstone**: guidance, starter structure, and manual completion in Week 9.
+- **Progress database**: completed lessons, quiz answers, solved problems, file edits, theme, and workspace state are saved to a server-side SQLite database. A recovery code restores progress after clearing browser data or switching devices.
+- **Themes**: *Midnight* (VS Code dark) and *Harvard* (warm ivory chrome, crimson accents, and serif typography).
 - **CS50P Shorts** grouped by week and linked to the official pages.
+
+![CS50P Studio Python editor](./docs/editor-preview.png)
 
 ## Quick start
 
@@ -83,7 +83,7 @@ npm run dev
 
 The server keeps progress in SQLite at `data/cs50p-studio.sqlite` by default. The file is created automatically and ignored by git. Override the location with `DATA_DIR` (directory) or `DB_PATH` (full file path).
 
-Each browser gets an httpOnly sync cookie and a local cache, so progress, file edits, quiz answers, solved problems, theme, open tabs, active file, selected week, sidebar, and terminal state survive refreshes and server restarts. **Settings → Progress database** shows a 12-character recovery code — enter that code in another browser to load the same progress and workspace. Clearing all browser data removes the cookie, but the recovery code still restores your workspace from the server.
+Each browser gets an httpOnly sync cookie and a local cache. Progress, file edits, quiz answers, solved problems, theme, open tabs, active file, selected week, sidebar, and terminal state survive refreshes and server restarts. **Settings → Progress database** shows a 12-character recovery code. Enter that code in another browser to load the same progress and workspace. Clearing all browser data removes the cookie, but the recovery code still restores your workspace from the server.
 
 ```bash
 DATA_DIR=/var/lib/cs50p npm start
@@ -111,7 +111,7 @@ Every problem page links to the official CS50 problem set. These built-in checks
 
 ### Studio adaptations
 
-A few Week 4–6 problems use offline, standard-library versions so every check runs without third-party packages or network access:
+A few problems in Weeks 4 to 6 use offline, standard-library versions so every check runs without third-party packages or network access:
 
 - Emoji uses a local alias map instead of the `emoji` package.
 - Frank, Ian and Glen’s Letters uses a built-in block-letter font instead of `pyfiglet`.
@@ -119,7 +119,7 @@ A few Week 4–6 problems use offline, standard-library versions so every check 
 - Lines of Code, Pizza Py, and Scourgify prompt for file names instead of using `sys.argv`.
 - CS50 Shirtificate outputs an SVG instead of a PDF.
 
-The official versions and submission links are always one click away from each problem page.
+Each problem page links to the official version and submission page.
 
 ## Deploy your own
 
@@ -147,12 +147,12 @@ server/index.ts              Express API, grading runner, interactive WebSocket 
 server/db.ts                 SQLite progress database and recovery codes
 src/App.tsx                  Workspace state, tabs, week selection, progress, shortcuts
 src/data/course.ts           Core lessons for Weeks 0, 2, 3 + lectures and shorts
-src/data/course-rest.ts      Lessons for Weeks 1, 4–9
+src/data/course-rest.ts      Lessons for Weeks 1 and 4 to 9
 src/data/problems.ts         Core problem specs + check type definitions
-src/data/problems-rest.ts    Problems for Weeks 1, 4–9 and the Final Project
+src/data/problems-rest.ts    Problems for Weeks 1 and 4 to 9 and the Final Project
 src/data/curriculum.ts       Week metadata and helper lookups
 src/data/workspace.ts        Default workspace files and core practice starters
-src/data/workspace-rest.ts   Practice files and sample data for Weeks 1, 4–9
+src/data/workspace-rest.ts   Practice files and sample data for Weeks 1 and 4 to 9
 src/components/              VS Code-style UI components, including the editor, tabs, and Quick Open
 src/index.css                VS Code Dark+ editor styling and the Midnight and Harvard themes
 tests/db.test.ts             SQLite progress and recovery-code tests
@@ -177,9 +177,9 @@ render.yaml                  One-click Render blueprint
 
 ## Documentation
 
-- [CONTRIBUTING.md](./CONTRIBUTING.md) — local setup, project layout, how to add problems, and verification steps.
-- [SECURITY.md](./SECURITY.md) — how code runs, how progress is stored, and deployment hardening notes.
-- [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) — community expectations.
+- [CONTRIBUTING.md](./CONTRIBUTING.md): local setup, project layout, how to add problems, and verification steps.
+- [SECURITY.md](./SECURITY.md): how code runs, how progress is stored, and deployment hardening notes.
+- [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md): community expectations.
 
 ## Contributing
 
