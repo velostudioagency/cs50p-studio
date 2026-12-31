@@ -1204,8 +1204,11 @@ kbd {
 .editor-cm .cm-cursor {
   border-left-color: #aeafad;
 }
+.editor-cm .cm-selectionLayer {
+  z-index: 1 !important;
+}
 .editor-cm .cm-selectionBackground {
-  background: #264f78 !important;
+  background: rgba(38, 79, 120, 0.78) !important;
 }
 .editor-cm .cm-selectionMatch {
   background-color: #add6ff26;
