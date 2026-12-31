@@ -4,7 +4,7 @@ Thanks for helping make CS50P Studio better. This is an unofficial, community-bu
 
 ## Local setup
 
-Requirements: Node.js 20 or newer and Python 3.10 or newer.
+Requirements: Node.js 22 or newer (Node 24 LTS recommended) and Python 3.10 or newer.
 
 ```bash
 git clone https://github.com/velostudioagency/cs50p-studio.git
@@ -25,8 +25,9 @@ Open http://127.0.0.1:4173. For hot reload, use `npm run dev`.
 | Week metadata | `src/data/curriculum.ts` |
 | Starter files and practice data | `src/data/workspace.ts`, `src/data/workspace-rest.ts` |
 | Grading and interactive terminal | `server/index.ts` |
-| UI components | `src/components/` |
-| Themes and layout | `src/index.css` |
+| SQLite progress, recovery codes, and snapshot sanitization | `server/db.ts`, `tests/db.test.ts` |
+| UI components and workspace interactions | `src/components/` |
+| VS Code Dark+ editor styling and themes | `src/index.css` |
 
 ## Adding or editing a problem
 
@@ -47,10 +48,11 @@ Only use packages available in a standard Python install for built-in checks. An
 ## Verification before opening a pull request
 
 ```bash
+npm test
 npm run build
 ```
 
-Also run the app and exercise the lesson or problem you changed from the UI. If you add a graded problem, include the manual verification you used in your pull request description.
+Also run the app and exercise the lesson or problem you changed from the UI. If you add a graded problem, include the manual verification you used in your pull request description. Changes that touch persistence should also verify that progress survives a refresh or server restart.
 
 ## Style
 
