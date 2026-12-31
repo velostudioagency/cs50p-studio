@@ -1051,6 +1051,28 @@ kbd {
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
 }
+.tab.dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+.tab.drop-before::before,
+.tab.drop-after::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  z-index: 2;
+  border-radius: 2px;
+  background: #3794ff;
+  box-shadow: 0 0 0 1px rgba(55, 148, 255, 0.3);
+}
+.tab.drop-before::before {
+  left: -1px;
+}
+.tab.drop-after::after {
+  right: -1px;
+}
 .tabs-actions {
   flex-shrink: 0;
   display: flex;
@@ -3637,6 +3659,11 @@ kbd {
 .app[data-theme='harvard'] .tab-close:hover {
   background: #eadbc8;
   color: #3a241d;
+}
+.app[data-theme='harvard'] .tab.drop-before::before,
+.app[data-theme='harvard'] .tab.drop-after::after {
+  background: #a51c30;
+  box-shadow: 0 0 0 1px rgba(165, 28, 48, 0.2);
 }
 .app[data-theme='harvard'] .tabs-actions {
   background: #f5ede1;

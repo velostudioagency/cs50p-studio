@@ -1,3 +1,4 @@
+import { useState, type DragEvent } from 'react';
 import { BookOpen, ListChecks, PanelBottom, Play, X } from 'lucide-react';
 import FileTypeIcon from './FileTypeIcon';
 import type { Tab } from '../types';
@@ -30,6 +31,7 @@ interface TabsBarProps {
   panelOpen: boolean;
   onSelect: (id: string) => void;
   onClose: (id: string) => void;
+  onReorder: (sourceId: string, targetId: string, side: 'before' | 'after') => void;
   onRun: () => void;
   onTogglePanel: () => void;
 }
@@ -41,9 +43,38 @@ export default function TabsBar({
   panelOpen,
   onSelect,
   onClose,
+  onReorder,
   onRun,
   onTogglePanel,
 }: TabsBarProps) {
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{ id: string; side: 'before' | 'after' } | null>(null);
+
+  const handleDragStart = (event: DragEvent<HTMLDivElement>, tabId: string) => {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', tabId);
+    setDraggingId(tabId);
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>, tabId: string) => {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    const rect = event.currentTarget.getBoundingClientRect();
+    const side = event.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
+    setDropTarget((previous) =>
+      previous?.id === tabId && previous.side === side ? previous : { id: tabId, side },
+    );
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>, tabId: string) => {
+    event.preventDefault();
+    const sourceId = event.dataTransfer.getData('text/plain') || draggingId;
+    const side = dropTarget?.id === tabId ? dropTarget.side : 'before';
+    if (sourceId && sourceId !== tabId) onReorder(sourceId, tabId, side);
+    setDraggingId(null);
+    setDropTarget(null);
+  };
+
   return (
     <div className="tabsbar">
       <div className="tabs-scroll" role="tablist">
@@ -55,7 +86,23 @@ export default function TabsBar({
               role="tab"
               aria-selected={active}
               tabIndex={0}
-              className={`tab ${active ? 'active' : ''} kind-${tab.kind}`}
+              draggable
+              className={`tab ${active ? 'active' : ''} kind-${tab.kind} ${
+                draggingId === tab.id ? 'dragging' : ''
+              } ${
+                dropTarget?.id === tab.id && draggingId !== tab.id
+                  ? dropTarget.side === 'before'
+                    ? 'drop-before'
+                    : 'drop-after'
+                  : ''
+              }`}
+              onDragStart={(event) => handleDragStart(event, tab.id)}
+              onDragOver={(event) => handleDragOver(event, tab.id)}
+              onDrop={(event) => handleDrop(event, tab.id)}
+              onDragEnd={() => {
+                setDraggingId(null);
+                setDropTarget(null);
+              }}
               onClick={() => onSelect(tab.id)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') {
