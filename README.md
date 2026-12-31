@@ -42,12 +42,15 @@ All ten CS50P weeks are playable:
 
 ### Highlights
 
-- **VS Code-style shell** — working menus, activity bar, week-aware explorer, tabs, CodeMirror Python editor, integrated terminal, status bar, and settings.
+- **VS Code-style shell** — working menus, activity bar, week-aware explorer, file-type icons, tabs, breadcrumbs, status bar, and settings.
+- **Focused Python editor** — CodeMirror editor styled with VS Code Dark+ colors, Python syntax highlighting, indentation guides at every level, a minimap, double-click word selection, and matching-occurrence highlights.
+- **Workspace navigation** — drag to reorder tabs, middle-click to close a tab, and press `Ctrl+P` for Quick Open fuzzy file search.
+- **Session restore** — open tabs, the active file, selected week, sidebar, and terminal state are remembered when you come back.
 - **Real Python execution** — a local WebSocket terminal runs Python 3 on your machine with stdin and an EOF button.
 - **Flexible local checks** — exact output matching, `contains` and regex checks, function-level checks, and class checks with properties and expected exceptions.
 - **Practice data included** — every week has runnable example files; Week 6 includes sample text, CSV, and Python files for file problems.
 - **Final Project capstone** — guidance, starter structure, and manual completion in Week 9.
-- **Progress database** — completed lessons, quiz answers, solved problems, file edits, and theme are saved to a server-side SQLite database. A recovery code restores progress after clearing browser data or switching devices.
+- **Progress database** — completed lessons, quiz answers, solved problems, file edits, theme, and workspace state are saved to a server-side SQLite database. A recovery code restores progress after clearing browser data or switching devices.
 - **Two themes** — *Midnight* (classic VS Code dark) and *Harvard* (warm ivory chrome, crimson accents, parchment reading surfaces, and serif academic typography).
 - **CS50P Shorts** grouped by week and linked to the official pages.
 
@@ -78,7 +81,7 @@ npm run dev
 
 The server keeps progress in SQLite at `data/cs50p-studio.sqlite` by default. The file is created automatically and ignored by git. Override the location with `DATA_DIR` (directory) or `DB_PATH` (full file path).
 
-Each browser gets an httpOnly sync cookie and a local cache, so progress, file edits, quiz answers, solved problems, and theme survive refreshes and server restarts. **Settings → Progress database** shows a 12-character recovery code — enter that code in another browser to load the same progress. Clearing all browser data removes the cookie, but the recovery code still restores your workspace from the server.
+Each browser gets an httpOnly sync cookie and a local cache, so progress, file edits, quiz answers, solved problems, theme, open tabs, active file, selected week, sidebar, and terminal state survive refreshes and server restarts. **Settings → Progress database** shows a 12-character recovery code — enter that code in another browser to load the same progress and workspace. Clearing all browser data removes the cookie, but the recovery code still restores your workspace from the server.
 
 ```bash
 DATA_DIR=/var/lib/cs50p npm start
@@ -150,8 +153,9 @@ src/data/problems-rest.ts    Problems for Weeks 1, 4–9 and the Final Project
 src/data/curriculum.ts       Week metadata and helper lookups
 src/data/workspace.ts        Default workspace files and core practice starters
 src/data/workspace-rest.ts   Practice files and sample data for Weeks 1, 4–9
-src/components/              VS Code-style UI components
-src/index.css                Midnight and Harvard design systems
+src/components/              VS Code-style UI components, including the editor, tabs, and Quick Open
+src/index.css                VS Code Dark+ editor styling and the Midnight and Harvard themes
+tests/db.test.ts             SQLite progress and recovery-code tests
 Dockerfile                   Container image for local or hosted deployment
 render.yaml                  One-click Render blueprint
 ```
@@ -162,10 +166,20 @@ render.yaml                  One-click Render blueprint
 | --- | --- |
 | `F5` or `Ctrl+Enter` | Run current Python file |
 | `Ctrl+Shift+P` | Command palette |
+| `Ctrl+P` | Quick Open file search |
 | `` Ctrl+` `` | Toggle terminal |
 | `Ctrl+B` | Toggle sidebar |
 | `Enter` | Send input to a running program |
 | EOF button | Send end-of-input to a running program |
+| Double-click | Select a word and highlight its matching occurrences |
+| Drag a tab | Reorder tabs |
+| Middle-click a tab | Close the tab |
+
+## Documentation
+
+- [CONTRIBUTING.md](./CONTRIBUTING.md) — local setup, project layout, how to add problems, and verification steps.
+- [SECURITY.md](./SECURITY.md) — how code runs, how progress is stored, and deployment hardening notes.
+- [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md) — community expectations.
 
 ## Contributing
 
