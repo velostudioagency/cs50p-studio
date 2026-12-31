@@ -7,11 +7,9 @@ import {
   Circle,
   Clock,
   ExternalLink,
-  FileCode,
-  Folder,
-  FolderOpen,
   PlayCircle,
 } from 'lucide-react';
+import FileTypeIcon from './FileTypeIcon';
 import type { ActivityView, Tab } from '../types';
 import { SHORTS } from '../data/course';
 import { WEEKS, getWeekById, lessonsForWeek, problemsForWeek } from '../data/curriculum';
@@ -151,18 +149,13 @@ function ExplorerView({
           <div key={node.path}>
             <button
               className="tree-row folder"
-              style={{ paddingLeft: 10 + depth * 13 }}
+              style={{ paddingLeft: 8 + depth * 13 }}
               onClick={() => toggleFolder(node.path)}
             >
               {isCollapsed ? (
                 <ChevronRight size={14} className="tree-chevron" />
               ) : (
                 <ChevronDown size={14} className="tree-chevron" />
-              )}
-              {isCollapsed ? (
-                <Folder size={15} className="folder-icon" />
-              ) : (
-                <FolderOpen size={15} className="folder-icon" />
               )}
               <span className="tree-label">{node.name}</span>
             </button>
@@ -175,11 +168,11 @@ function ExplorerView({
         <button
           key={node.path}
           className={`tree-row file ${selected ? 'selected' : ''}`}
-          style={{ paddingLeft: 28 + depth * 13 }}
+          style={{ paddingLeft: 8 + depth * 13 }}
           onClick={() => onOpenFile(node.path)}
           title={node.path}
         >
-          <FileCode size={15} className={node.name.endsWith('.py') ? 'py-icon' : 'md-icon'} />
+          <FileTypeIcon name={node.name} />
           <span className="tree-label">{node.name}</span>
         </button>
       );
@@ -221,7 +214,7 @@ function ExplorerView({
       <div className="tree">{renderNodes(tree)}</div>
       <div className="sidebar-footnote">
         <span className="status-dot green" />
-        Files save automatically in this browser
+        Files save automatically to your progress database
       </div>
     </div>
   );
