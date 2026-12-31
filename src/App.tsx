@@ -27,6 +27,12 @@ interface PersistedState {
   solvedProblems?: string[];
   quizAnswers?: Record<string, number>;
   theme?: AppTheme;
+  tabs?: Tab[];
+  activeTabId?: string | null;
+  selectedWeekId?: string;
+  activity?: ActivityView;
+  sidebarOpen?: boolean;
+  panelOpen?: boolean;
 }
 
 interface ProgressRecord {
@@ -104,6 +110,40 @@ function isNarrowScreen(): boolean {
 
 const WELCOME_TAB: Tab = { id: 'lesson:welcome', kind: 'lesson', lessonId: 'welcome' };
 
+function normalizeSavedTabs(raw: unknown): Tab[] | null {
+  if (!Array.isArray(raw)) return null;
+  const tabs: Tab[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const candidate = item as Record<string, unknown>;
+    let tab: Tab | null = null;
+    if (candidate.kind === 'lesson' && typeof candidate.lessonId === 'string') {
+      if (getLesson(candidate.lessonId)) {
+        tab = { id: `lesson:${candidate.lessonId}`, kind: 'lesson', lessonId: candidate.lessonId };
+      }
+    } else if (candidate.kind === 'problem' && typeof candidate.problemId === 'string') {
+      if (getProblem(candidate.problemId)) {
+        tab = { id: `problem:${candidate.problemId}`, kind: 'problem', problemId: candidate.problemId };
+      }
+    } else if (candidate.kind === 'file' && typeof candidate.path === 'string') {
+      tab = { id: `file:${candidate.path}`, kind: 'file', path: candidate.path };
+    }
+    if (tab && !seen.has(tab.id)) {
+      seen.add(tab.id);
+      tabs.push(tab);
+    }
+    if (tabs.length >= 30) break;
+  }
+  return tabs.length > 0 ? tabs : null;
+}
+
+function normalizeActivity(value: unknown): ActivityView | null {
+  return value === 'explorer' || value === 'learn' || value === 'problems' || value === 'shorts'
+    ? value
+    : null;
+}
+
 export default function App() {
   const [initial] = useState<PersistedState>(() => loadPersisted());
 
@@ -142,12 +182,27 @@ export default function App() {
   }));
   const [syncReady, setSyncReady] = useState(false);
 
-  const [tabs, setTabs] = useState<Tab[]>([WELCOME_TAB]);
-  const [activeTabId, setActiveTabId] = useState<string | null>(WELCOME_TAB.id);
-  const [activity, setActivity] = useState<ActivityView>('explorer');
-  const [selectedWeekId, setSelectedWeekId] = useState<string>('week0');
-  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() => !isNarrowScreen());
-  const [panelOpen, setPanelOpen] = useState(false);
+  const [tabs, setTabs] = useState<Tab[]>(() => normalizeSavedTabs(initial.tabs) ?? [WELCOME_TAB]);
+  const [activeTabId, setActiveTabId] = useState<string | null>(() => {
+    const savedTabs = normalizeSavedTabs(initial.tabs) ?? [WELCOME_TAB];
+    return initial.activeTabId && savedTabs.some((tab) => tab.id === initial.activeTabId)
+      ? initial.activeTabId
+      : savedTabs[0].id;
+  });
+  const [activity, setActivity] = useState<ActivityView>(
+    () => normalizeActivity(initial.activity) ?? 'explorer',
+  );
+  const [selectedWeekId, setSelectedWeekId] = useState<string>(() =>
+    initial.selectedWeekId && WEEKS.some((week) => week.id === initial.selectedWeekId)
+      ? initial.selectedWeekId
+      : 'week0',
+  );
+  const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
+    typeof initial.sidebarOpen === 'boolean' ? initial.sidebarOpen : !isNarrowScreen(),
+  );
+  const [panelOpen, setPanelOpen] = useState<boolean>(() =>
+    typeof initial.panelOpen === 'boolean' ? initial.panelOpen : false,
+  );
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [gradeState, setGradeState] = useState<GradeState>({});
@@ -180,18 +235,58 @@ export default function App() {
       snapshot.quizAnswers && typeof snapshot.quizAnswers === 'object' ? snapshot.quizAnswers : {},
     );
     setTheme(snapshot.theme === 'harvard' ? 'harvard' : 'midnight');
+    const savedTabs = normalizeSavedTabs(snapshot.tabs);
+    if (savedTabs) {
+      setTabs(savedTabs);
+      setActiveTabId(
+        snapshot.activeTabId && savedTabs.some((tab) => tab.id === snapshot.activeTabId)
+          ? snapshot.activeTabId
+          : savedTabs[0].id,
+      );
+    }
+    if (snapshot.selectedWeekId && WEEKS.some((week) => week.id === snapshot.selectedWeekId)) {
+      setSelectedWeekId(snapshot.selectedWeekId);
+    }
+    const nextActivity = normalizeActivity(snapshot.activity);
+    if (nextActivity) setActivity(nextActivity);
+    if (typeof snapshot.sidebarOpen === 'boolean') setSidebarOpen(snapshot.sidebarOpen);
+    if (typeof snapshot.panelOpen === 'boolean') setPanelOpen(snapshot.panelOpen);
   }, []);
 
   useEffect(() => {
     try {
       localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ files, completedLessons, solvedProblems, quizAnswers, theme }),
+        JSON.stringify({
+          files,
+          completedLessons,
+          solvedProblems,
+          quizAnswers,
+          theme,
+          tabs,
+          activeTabId,
+          selectedWeekId,
+          activity,
+          sidebarOpen,
+          panelOpen,
+        }),
       );
     } catch {
       // Storage can be unavailable in private or restricted browsers.
     }
-  }, [files, completedLessons, solvedProblems, quizAnswers, theme]);
+  }, [
+    files,
+    completedLessons,
+    solvedProblems,
+    quizAnswers,
+    theme,
+    tabs,
+    activeTabId,
+    selectedWeekId,
+    activity,
+    sidebarOpen,
+    panelOpen,
+  ]);
 
   useEffect(() => {
     let active = true;
@@ -201,6 +296,12 @@ export default function App() {
       solvedProblems,
       quizAnswers,
       theme,
+      tabs,
+      activeTabId,
+      selectedWeekId,
+      activity,
+      sidebarOpen,
+      panelOpen,
     };
 
     const bootstrap = async () => {
@@ -238,7 +339,19 @@ export default function App() {
   useEffect(() => {
     if (!syncReady || !syncInfo.code) return;
     const code = syncInfo.code;
-    const snapshot: PersistedState = { files, completedLessons, solvedProblems, quizAnswers, theme };
+    const snapshot: PersistedState = {
+      files,
+      completedLessons,
+      solvedProblems,
+      quizAnswers,
+      theme,
+      tabs,
+      activeTabId,
+      selectedWeekId,
+      activity,
+      sidebarOpen,
+      panelOpen,
+    };
     setSyncInfo((previous) =>
       previous.status === 'saving' ? previous : { ...previous, status: 'saving', error: undefined },
     );
@@ -259,7 +372,21 @@ export default function App() {
         });
     }, 700);
     return () => window.clearTimeout(timer);
-  }, [files, completedLessons, solvedProblems, quizAnswers, theme, syncReady, syncInfo.code]);
+  }, [
+    files,
+    completedLessons,
+    solvedProblems,
+    quizAnswers,
+    theme,
+    tabs,
+    activeTabId,
+    selectedWeekId,
+    activity,
+    sidebarOpen,
+    panelOpen,
+    syncReady,
+    syncInfo.code,
+  ]);
 
   useEffect(() => {
     let cancelled = false;

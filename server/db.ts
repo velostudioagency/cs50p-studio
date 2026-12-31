@@ -34,12 +34,26 @@ const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const CODE_LENGTH = 12;
 const MAX_SNAPSHOT_BYTES = 3_500_000;
 
+export interface SavedTab {
+  id: string;
+  kind: 'lesson' | 'problem' | 'file';
+  lessonId?: string;
+  problemId?: string;
+  path?: string;
+}
+
 export interface ProgressSnapshot {
   files?: Record<string, string>;
   completedLessons?: string[];
   solvedProblems?: string[];
   quizAnswers?: Record<string, number>;
   theme?: 'midnight' | 'harvard';
+  tabs?: SavedTab[];
+  activeTabId?: string | null;
+  selectedWeekId?: string;
+  activity?: 'explorer' | 'learn' | 'problems' | 'shorts';
+  sidebarOpen?: boolean;
+  panelOpen?: boolean;
 }
 
 export interface ProgressRecord {
@@ -105,6 +119,48 @@ export function sanitizeSnapshot(input: unknown): ProgressSnapshot | null {
   if (source.theme === 'midnight' || source.theme === 'harvard') {
     snapshot.theme = source.theme;
   }
+
+  if (Array.isArray(source.tabs)) {
+    const tabs: SavedTab[] = [];
+    for (const item of source.tabs) {
+      if (!item || typeof item !== 'object') continue;
+      const candidate = item as Record<string, unknown>;
+      if (candidate.kind === 'lesson' && typeof candidate.lessonId === 'string') {
+        tabs.push({
+          id: `lesson:${candidate.lessonId}`,
+          kind: 'lesson',
+          lessonId: candidate.lessonId,
+        });
+      } else if (candidate.kind === 'problem' && typeof candidate.problemId === 'string') {
+        tabs.push({
+          id: `problem:${candidate.problemId}`,
+          kind: 'problem',
+          problemId: candidate.problemId,
+        });
+      } else if (candidate.kind === 'file' && typeof candidate.path === 'string' && candidate.path.length <= 500) {
+        tabs.push({ id: `file:${candidate.path}`, kind: 'file', path: candidate.path });
+      }
+      if (tabs.length >= 30) break;
+    }
+    snapshot.tabs = tabs;
+  }
+
+  if (source.activeTabId === null || typeof source.activeTabId === 'string') {
+    snapshot.activeTabId = source.activeTabId;
+  }
+  if (typeof source.selectedWeekId === 'string' && /^week\d$/.test(source.selectedWeekId)) {
+    snapshot.selectedWeekId = source.selectedWeekId;
+  }
+  if (
+    source.activity === 'explorer' ||
+    source.activity === 'learn' ||
+    source.activity === 'problems' ||
+    source.activity === 'shorts'
+  ) {
+    snapshot.activity = source.activity;
+  }
+  if (typeof source.sidebarOpen === 'boolean') snapshot.sidebarOpen = source.sidebarOpen;
+  if (typeof source.panelOpen === 'boolean') snapshot.panelOpen = source.panelOpen;
 
   if (Buffer.byteLength(JSON.stringify(snapshot), 'utf8') > MAX_SNAPSHOT_BYTES) {
     return null;
