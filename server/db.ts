@@ -50,6 +50,7 @@ export interface ProgressSnapshot {
   theme?: 'midnight' | 'harvard';
   tabs?: SavedTab[];
   activeTabId?: string | null;
+  splitTabId?: string | null;
   selectedWeekId?: string;
   activity?: 'explorer' | 'learn' | 'problems' | 'shorts';
   sidebarOpen?: boolean;
@@ -147,6 +148,9 @@ export function sanitizeSnapshot(input: unknown): ProgressSnapshot | null {
 
   if (source.activeTabId === null || typeof source.activeTabId === 'string') {
     snapshot.activeTabId = source.activeTabId;
+  }
+  if (source.splitTabId === null || typeof source.splitTabId === 'string') {
+    snapshot.splitTabId = source.splitTabId;
   }
   if (typeof source.selectedWeekId === 'string' && /^week\d$/.test(source.selectedWeekId)) {
     snapshot.selectedWeekId = source.selectedWeekId;
